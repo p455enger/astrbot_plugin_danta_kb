@@ -1,0 +1,9 @@
+name: kb
+version: 0.1.24
+description: "本地知识库引擎：把 pdf/epub/txt/md/docx/网页等资料切块、嵌入，做 BM25 与向量混合检索，回答带书名与页码出处；支持集合权限、查重与回执、MinerU/PaddleOCR 扫描件识别。"
+author: danta
+label: 知识库
+kind: backend
+provides_tools:
+  - kb_search
+  - kb_read

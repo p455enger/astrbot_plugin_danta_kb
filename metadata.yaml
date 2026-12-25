@@ -1,0 +1,5 @@
+name: astrbot_plugin_danta_kb
+desc: danta 书库整合版：内置本地书库引擎（检索/阅读/集合/入库），装到 AstrBot 即用；含管理面板与桌面快捷方式。
+author: danta
+version: 0.1.0
+repo: ""

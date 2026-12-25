@@ -1,0 +1,115 @@
+{
+  "enable": {
+    "type": "bool",
+    "default": true,
+    "description": "启用 danta 书库（整合版）",
+    "hint": "关闭后四个工具都只回一句已停用，不启动也不连接书库 daemon。"
+  },
+  "daemon_port": {
+    "type": "int",
+    "default": 8931,
+    "description": "书库 daemon 端口",
+    "hint": "只监听 127.0.0.1；本机 8931 被别的服务占用时改这里。"
+  },
+  "data_home": {
+    "type": "string",
+    "default": "",
+    "description": "书库数据目录（可选）",
+    "hint": "留空 = data/plugin_data/astrbot_plugin_danta_kb/home；指向已有 danta-data 可直接复用旧书库。"
+  },
+  "pip_index_url": {
+    "type": "string",
+    "default": "https://pypi.tuna.tsinghua.edu.cn/simple",
+    "description": "首次安装书库依赖用的 pip 镜像",
+    "hint": "只在插件自建 venv 里 pip install 时使用。"
+  },
+  "venv_dir": {
+    "type": "string",
+    "default": "",
+    "description": "书库独立 venv 的目录（可选）",
+    "hint": "留空 = data/plugin_data/astrbot_plugin_danta_kb/venv；若该目录无法执行 python（如受限 ACL），改到可执行目录。"
+  },
+  "auto_start": {
+    "type": "bool",
+    "default": true,
+    "description": "AstrBot 启动时自动拉起书库 daemon",
+    "hint": "关闭后需用 /danta start 手动启动。"
+  },
+  "sync_astrbot_admins": {
+    "type": "bool",
+    "default": true,
+    "description": "把 AstrBot 管理员同步为书库管理员",
+    "hint": "启动时把 AstrBot 全局配置的 admins_id 并入 daemon 的 allow_admin_from（只增不删）。"
+  },
+  "embed_mode": {
+    "type": "string",
+    "default": "siliconflow",
+    "description": "嵌入（向量检索）后端",
+    "hint": "siliconflow（填 API Key）或 ollama（本机 Ollama 服务）。"
+  },
+  "siliconflow_api_key": {
+    "type": "string",
+    "default": "",
+    "description": "SiliconFlow API Key",
+    "hint": "embed_mode=siliconflow 时必填；会写入书库数据目录的 .env（SILICONFLOW_API_KEY）。未填时检索退化为 BM25 关键词。"
+  },
+  "ollama_base_url": {
+    "type": "string",
+    "default": "http://127.0.0.1:11434/v1",
+    "description": "Ollama 地址（embed_mode=ollama）",
+    "hint": "需事先 ollama pull bge-m3。"
+  },
+  "ollama_model": {
+    "type": "string",
+    "default": "bge-m3",
+    "description": "Ollama 嵌入模型名",
+    "hint": "必须与建库时一致（1024 维模型如 bge-m3）。"
+  },
+  "allow_ingest": {
+    "type": "bool",
+    "default": false,
+    "description": "允许模型调用 kb_ingest 把文件加入书库",
+    "hint": "关闭时 kb_ingest 只回一句已停用；即使开启，daemon 侧仍只放行上传名单或管理员。"
+  },
+  "create_desktop_shortcut": {
+    "type": "bool",
+    "default": true,
+    "description": "在桌面创建「蛋挞书库」快捷方式（指向管理面板）",
+    "hint": "仅 Windows 且检测到桌面目录时生效；重复启动会幂等覆盖。"
+  },
+  "ocr_backend": {
+    "type": "string",
+    "default": "mineru",
+    "description": "扫描版 PDF 的 OCR 后端（不使用 tesseract）",
+    "hint": "mineru（外部 MinerU 命令）、paddle（独立 venv 的 PaddleOCR）、auto（中英走 MinerU，其它语种走 PaddleOCR）。只影响扫描件。"
+  },
+  "ocr_mineru_exe": {
+    "type": "string",
+    "default": "",
+    "description": "MinerU 可执行文件路径（可选）",
+    "hint": "留空则读环境变量 MINERU_EXE，再探测常见安装位置。"
+  },
+  "ocr_paddle_python": {
+    "type": "string",
+    "default": "",
+    "description": "PaddleOCR 独立 venv 的 python 路径（可选）",
+    "hint": "留空 = plugin_data/paddle-venv/Scripts/python.exe；使用 paddle / auto 后端时指向已装 paddleocr 与 paddlepaddle<3.3 的独立 venv 解释器。"
+  },
+  "ocr_lang": {
+    "type": "string",
+    "default": "chi_sim",
+    "description": "PaddleOCR 语种提示",
+    "hint": "如 chi_sim / rus / deu / eng；auto 模式下只对非中英扫描件生效。"
+  },
+  "timeout": {
+    "type": "int",
+    "default": 30,
+    "description": "检索与读取的超时（秒）"
+  },
+  "ingest_timeout": {
+    "type": "int",
+    "default": 600,
+    "description": "入库的超时（秒）",
+    "hint": "大文件、OCR 与向量嵌入可能耗时几分钟。"
+  }
+}

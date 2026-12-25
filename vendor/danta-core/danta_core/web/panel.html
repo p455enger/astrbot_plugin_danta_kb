@@ -1,0 +1,1744 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蛋挞 Danta · 后台</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --line: #d8c9b6; --ink: #3a2f24; --muted: #7b6a55; --bg: #fbf6ee; --card: #fffdf8;
+    --accent: #d98b3a; --accent-ink: #2a1d10; --danger: #b4432f; --ok: #3f7a4e; --warn: #a86a1d;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --line: #4a4038; --ink: #eadfce; --muted: #b3a28c; --bg: #1c1916; --card: #25211c;
+            --accent: #c98135; --danger: #e0705a; --ok: #7fb98a; --warn: #d9a55c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 17px; margin: 0; letter-spacing: .5px; }
+  header nav { display: flex; gap: 4px; margin-left: 12px; }
+  header nav button { border: 0; background: transparent; color: var(--muted); font: inherit; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+  header nav button.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); font-weight: 600; }
+  header .spacer { flex: 1; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 22px 60px; }
+  .page { display: none; }
+  .page.on { display: block; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .card .k { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .card .v { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card .s { font-size: 12px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type=search], .toolbar select, .toolbar input[type=text] {
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit;
+  }
+  .toolbar input[type=search] { flex: 1; min-width: 220px; }
+  button { font: inherit; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+           padding: 8px 12px; border-radius: 8px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+  button:disabled { opacity: .45; cursor: default; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; background: color-mix(in srgb, var(--line) 20%, transparent); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td .title { font-weight: 600; }
+  td .sub { font-size: 12px; color: var(--muted); }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; margin-right: 4px; }
+  .chip { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; border: 1px solid var(--line); }
+  .chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+  .chip.fail { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); }
+  .chip.run { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+  .muted { color: var(--muted); }
+  .block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 16px; }
+  .block h2 { font-size: 15px; margin: 0 0 10px; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 0; width: min(560px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog .hd { padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  dialog .bd { padding: 14px 16px; display: grid; gap: 10px; }
+  dialog .ft { padding: 12px 16px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+  label.f { display: grid; gap: 5px; font-size: 13px; color: var(--muted); }
+  label.f > input, label.f > select, label.f > textarea {
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit;
+  }
+  label.f > textarea { min-height: 90px; resize: vertical; }
+  .drop { border: 1.5px dashed var(--line); border-radius: var(--radius); padding: 28px; text-align: center; color: var(--muted); background: var(--card); margin-bottom: 14px; }
+  .drop.hot { border-color: var(--accent); color: var(--ink); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+  .jobs { display: grid; gap: 8px; }
+  .job { display: flex; gap: 10px; align-items: baseline; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; }
+  .job .name { font-weight: 600; }
+  .toast { position: fixed; right: 18px; bottom: 18px; display: grid; gap: 8px; z-index: 20; }
+  .toast div { background: var(--card); border: 1px solid var(--line); border-left: 3px solid var(--accent); padding: 9px 13px; border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.18); max-width: 380px; }
+  .toast div.err { border-left-color: var(--danger); }
+  .empty { padding: 26px; text-align: center; color: var(--muted); }
+  .pager { margin-top: 10px; display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+  pre.log { margin: 0; padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; max-height: 420px; overflow: auto; font: 12px/1.5 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; }
+  .chunk { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; background: var(--card); }
+  .chunk .meta { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .chunk .text { white-space: pre-wrap; }
+  .cfg-row { display: grid; grid-template-columns: 230px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .cfg-row:last-child { border-bottom: 0; }
+  .cfg-row .lbl { font-weight: 600; }
+  .cfg-row .help { font-size: 12px; color: var(--muted); }
+  .cfg-row input[type=text], .cfg-row input[type=number], .cfg-row input[type=password], .cfg-row select, .cfg-row textarea {
+    width: 100%; max-width: 540px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px;
+    background: var(--bg); color: var(--ink); font: inherit;
+  }
+  .cfg-row textarea { min-height: 64px; }
+  .cfg-row .badge { font-size: 11px; color: var(--muted); margin-left: 6px; font-weight: 400; }
+  .cfg-row.dirty .lbl { color: var(--accent); }
+  .hits tr { cursor: pointer; }
+  .hits tr:hover td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .preview { color: var(--muted); font-size: 12.5px; }
+  .kv th { width: 180px; color: var(--muted); font-weight: 600; background: transparent; }
+</style>
+</head>
+<body>
+<header>
+  <h1>蛋挞 Danta · 后台</h1>
+  <nav>
+    <button data-page="overview" class="on">概览</button>
+    <button data-page="library">书库</button>
+    <button data-page="reading">阅读</button>
+    <button data-page="collections">集合</button>
+    <button data-page="upload">上传</button>
+    <button data-page="uploaders">上传者</button>
+    <button data-page="audit">审计</button>
+    <button data-page="maintenance">维护</button>
+    <button data-page="config">配置</button>
+    <button data-page="service">服务</button>
+    <button data-page="backup">备份</button>
+    <button data-page="auth">账号</button>
+    <a href="/trans" target="_blank" rel="noopener">
+      <button>翻译</button>
+    </a>
+  </nav>
+  <span class="spacer"></span>
+  <span class="muted" id="whoami"></span>
+  <button id="self-pw" title="改自己的口令" hidden>改口令</button>
+</header>
+<main>
+  <section class="page on" id="page-overview">
+    <div class="cards" id="ov-cards"></div>
+    <div class="block">
+      <h2>书库概况</h2>
+      <div id="ov-meta" class="muted">读取中…</div>
+    </div>
+    <div class="block">
+      <h2>最近上传</h2>
+      <div class="jobs" id="ov-jobs"><div class="empty">暂无任务</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-library">
+    <div class="toolbar">
+      <input type="search" id="lib-q" placeholder="按书名检索，例如：富农 / Голод">
+      <select id="lib-collection"><option value="">全部集合</option></select>
+      <select id="lib-language"><option value="">全部语言</option></select>
+      <select id="lib-sort">
+        <option value="added">按入库时间</option>
+        <option value="title">按书名</option>
+        <option value="size">按字数</option>
+        <option value="segments">按块数</option>
+      </select>
+      <label class="muted"><input type="checkbox" id="lib-trash"> 回收站</label>
+      <button id="lib-refresh">刷新</button>
+    </div>
+    <div class="toolbar">
+      <span class="muted" id="lib-count"></span>
+      <span class="spacer" style="flex:1"></span>
+      <button id="act-restore" disabled>恢复</button>
+      <button id="act-rename" disabled>改名</button>
+      <button id="act-move" disabled>移动集合</button>
+      <button id="act-language" disabled>改语言</button>
+      <button id="act-trash" class="danger" disabled>移入回收站</button>
+      <button id="act-purge" class="danger" disabled>彻底删除</button>
+    </div>
+    <div id="lib-table"><div class="empty">加载中…</div></div>
+    <div class="pager">
+      <button id="lib-prev" disabled>上一页</button>
+      <span class="muted" id="lib-page"></span>
+      <button id="lib-next" disabled>下一页</button>
+    </div>
+  </section>
+
+  <section class="page" id="page-collections">
+    <div class="toolbar">
+      <button class="primary" id="col-new">新建集合</button>
+      <button id="col-refresh">刷新</button>
+      <span class="muted">集合决定书名、权限和分类；改名会影响该集合下所有书。</span>
+    </div>
+    <div id="col-table"><div class="empty">加载中…</div></div>
+  </section>
+
+  <section class="page" id="page-upload">
+    <div class="block">
+      <h2>批量入库</h2>
+      <div class="drop" id="drop">
+        <div>把 PDF / EPUB / FB2 / TXT / MD / DOCX 文件拖到这里，或 <button id="pick" class="primary">选择文件</button></div>
+        <div class="muted" style="margin-top:8px">一次可多选；选文件只是加入待传列表，核对下面的选项后再点「开始上传」。每个文件生成一个入库任务，后台逐本处理。FB2 可以是 .fb2 或 .fb2.zip。</div>
+        <input type="file" id="file" multiple accept=".pdf,.epub,.fb2,.fb2.zip,.txt,.md,.docx,.html,.htm" style="display:none">
+      </div>
+      <div class="jobs" id="up-staged" style="margin-bottom:14px"><div class="empty">未选择文件</div></div>
+      <div class="toolbar">
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">目标集合
+          <select id="up-collection"><option value="">默认集合</option></select>
+        </label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">OCR 语言
+          <select id="up-ocr-lang"><option value="auto">自动识别</option><option value="">按配置</option></select>
+        </label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px" title="扫描件交给别的机器 OCR；没有 worker 认领时按配置决定是否本机兜底">
+          <input type="checkbox" id="up-remote"> OCR 交给远程 worker
+        </label>
+        <label class="f" style="flex-direction:row;align-items:center;gap:8px">重复文件
+          <select id="up-dup">
+            <option value="skip">跳过</option>
+            <option value="replace">替换</option>
+            <option value="keep">保留两份</option>
+          </select>
+        </label>
+        <span class="muted">替换只会替换同一本书的旧版本（同标题同集合）。</span>
+      </div>
+      <div class="toolbar">
+        <button id="up-start" class="primary" disabled>开始上传</button>
+        <button id="up-clear" disabled>清空选择</button>
+        <span class="muted" id="up-hint">选择或拖入文件后不会立即上传；核对上面的选项，再点「开始上传」。</span>
+      </div>
+      <div class="jobs" id="up-jobs"><div class="empty">暂无任务</div></div>
+    </div>
+    <div class="block">
+      <h2>远程 OCR 任务</h2>
+      <div class="muted" id="ocr-remote-note">加载中…</div>
+      <div class="jobs" id="up-ocr-tasks"><div class="empty">暂无任务</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-uploaders">
+    <div class="cards" id="up-cards"></div>
+    <div class="block">
+      <h2>上传名单</h2>
+      <div class="toolbar">
+        <input type="text" id="up-openid" placeholder="输入昵称（或 32 位 openid）" style="min-width:320px">
+        <button id="up-add" class="primary">加入名单</button>
+        <span class="spacer" style="flex:1"></span>
+        <label class="muted" style="display:flex;align-items:center;gap:6px">每人每天上限
+          <input type="number" id="up-quota" min="0" max="100000" style="width:90px"> 本（0 = 不限）
+        </label>
+        <button id="up-save-quota">保存配额</button>
+        <button id="up-refresh">刷新</button>
+      </div>
+      <div id="up-roster"><div class="empty">加载中…</div></div>
+      <div id="up-problems" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div class="block">
+      <h2>已知成员</h2>
+      <div class="muted" style="margin-bottom:8px">昵称由聊天适配器在收到消息时上报；加入名单时存的是 openid。</div>
+      <div id="up-members"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="block">
+      <h2>今天上传</h2>
+      <div id="up-today"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="block">
+      <h2>待上传者答复</h2>
+      <div id="up-waiting"><div class="empty">没有待答复的重复确认</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-audit">
+    <div class="toolbar">
+      <select id="au-event">
+        <option value="">全部事件</option>
+        <option value="upload">上传</option>
+        <option value="decision">重复决策</option>
+      </select>
+      <button id="au-refresh">刷新</button>
+      <span class="muted" id="au-path"></span>
+    </div>
+    <div id="au-table"><div class="empty">加载中…</div></div>
+  </section>
+
+  <section class="page" id="page-maintenance">
+    <div class="toolbar">
+      <button id="mt-refresh">刷新</button>
+      <button id="mt-integrity">完整性检查</button>
+      <button id="mt-rebuild">重建检索索引</button>
+      <button id="mt-fingerprint">回填正文指纹</button>
+      <button id="mt-vacuum" class="danger">VACUUM（大文件，耗时）</button>
+    </div>
+    <div class="block">
+      <h2>库文件与计数</h2>
+      <div id="mt-status" class="muted">读取中…</div>
+    </div>
+    <div class="block">
+      <h2>最近一次动作</h2>
+      <div id="mt-result" class="muted">—</div>
+    </div>
+  </section>
+
+  <section class="page" id="page-reading">
+    <div class="block">
+      <h2>试检索</h2>
+      <div class="toolbar">
+        <input type="search" id="rd-q" placeholder="输入问题或原话，例如：富农政策 1929" style="flex:1;min-width:260px">
+        <label class="muted">条数 <input type="number" id="rd-k" value="6" min="1" max="12" style="width:64px"></label>
+        <select id="rd-rerank"><option value="">重排：跟随配置</option><option value="1">强制开</option><option value="0">强制关</option></select>
+        <select id="rd-like"><option value="auto">LIKE：自动</option><option value="off">关闭</option><option value="force">强制</option></select>
+        <select id="rd-agg"><option value="">聚合：跟随配置</option><option value="1">开</option><option value="0">关</option></select>
+        <button class="primary" id="rd-run">检索</button>
+      </div>
+      <div class="toolbar">
+        <input type="text" id="rd-cols" placeholder="限定集合，逗号分隔，留空=全部" style="flex:1;min-width:220px">
+        <label class="muted"><input type="checkbox" id="rd-text" checked> 返回正文</label>
+      </div>
+      <div id="rd-meta" class="muted">输入查询后点「检索」。</div>
+      <div id="rd-hits" style="margin-top:10px"></div>
+    </div>
+    <div class="block">
+      <h2>正文阅读</h2>
+      <div class="toolbar">
+        <label class="muted">doc_id <input type="number" id="rd-doc" min="1" style="width:90px" value="1"></label>
+        <button id="rd-open">打开</button>
+        <span class="muted" id="rd-doc-meta"></span>
+      </div>
+      <div id="rd-doc-detail"></div>
+      <div id="rd-chunks" style="margin-top:10px"></div>
+      <div class="pager">
+        <button id="rd-prev" disabled>上一页</button>
+        <span class="muted" id="rd-page"></span>
+        <button id="rd-next" disabled>下一页</button>
+      </div>
+      <div id="rd-chunk-view"></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-config">
+    <div class="block">
+      <h2>检索与嵌入配置</h2>
+      <div class="toolbar">
+        <select id="cfg-section"><option value="">全部小节</option></select>
+        <label class="muted"><input type="checkbox" id="cfg-only-dirty"> 只看改动</label>
+        <button id="cfg-refresh">重新读取</button>
+        <span class="spacer" style="flex:1"></span>
+        <button class="primary" id="cfg-save">保存修改</button>
+      </div>
+      <div class="muted" id="cfg-meta">读取中…</div>
+      <div id="cfg-form" style="margin-top:10px"></div>
+      <div class="muted" id="cfg-result" style="margin-top:10px"></div>
+    </div>
+    <div class="block">
+      <h2>配置备份</h2>
+      <div class="toolbar">
+        <button id="cfg-bk-refresh">刷新备份</button>
+        <span class="muted">每次保存前自动备份 config.yaml；回滚会先把当前文件另存一份。</span>
+      </div>
+      <div id="cfg-backups"><div class="empty">加载中…</div></div>
+      <div id="cfg-diff" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-service">
+    <div class="cards" id="svc-cards"></div>
+    <div class="block">
+      <h2>进程控制</h2>
+      <div class="toolbar">
+        <button id="svc-refresh">刷新</button>
+        <button id="svc-restart">重启 daemon</button>
+        <button id="svc-stop" class="danger">停止 daemon</button>
+        <button id="svc-auto-on">安装开机自启</button>
+        <button id="svc-auto-off">移除开机自启</button>
+        <button id="svc-rotate" class="danger">轮换 token</button>
+      </div>
+      <div class="muted" id="svc-note">重启与轮换 token 会短暂中断当前请求；停止后需要手动或自启拉起。</div>
+    </div>
+    <div class="block">
+      <h2>MCP 工具</h2>
+      <div class="toolbar">
+        <button id="mcp-refresh">刷新</button>
+        <span class="muted" id="mcp-path"></span>
+      </div>
+      <div id="mcp-tools"><div class="empty">加载中…</div></div>
+      <div class="muted" style="margin-top:6px">勾选 = 可用。关闭的工具在 tools/list 中隐藏、tools/call 直接拒绝。</div>
+    </div>
+    <div class="block">
+      <h2>MCP 调用审计</h2>
+      <div class="toolbar">
+        <button id="mcp-audit-refresh">刷新</button>
+        <span class="muted" id="mcp-audit-path"></span>
+      </div>
+      <div id="mcp-audit"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="block">
+      <h2>daemon 日志</h2>
+      <div class="toolbar">
+        <select id="svc-log-lines"><option>200</option><option>500</option><option>2000</option></select>
+        <button id="svc-log-refresh">刷新</button>
+        <span class="muted" id="svc-log-path"></span>
+      </div>
+      <pre class="log" id="svc-log">—</pre>
+    </div>
+  </section>
+
+  <section class="page" id="page-backup">
+    <div class="block">
+      <h2>数据库备份</h2>
+      <div class="toolbar">
+        <input type="text" id="bk-label" placeholder="标签（可选，如 before-vacuum）" style="min-width:240px">
+        <button class="primary" id="bk-create">立即备份</button>
+        <button id="bk-refresh">刷新</button>
+        <span class="muted" id="bk-space"></span>
+      </div>
+      <div id="bk-jobs" class="jobs"></div>
+      <div id="bk-table" style="margin-top:10px"><div class="empty">加载中…</div></div>
+    </div>
+    <div class="block">
+      <h2>导出</h2>
+      <div class="toolbar">
+        <button id="ex-lib-csv">导出书目 CSV</button>
+        <button id="ex-lib-json">导出书目 JSON</button>
+        <label class="muted">doc_id <input type="number" id="ex-doc" min="1" value="1" style="width:86px"></label>
+        <select id="ex-doc-fmt"><option value="md">Markdown</option><option value="txt">纯文本</option></select>
+        <button id="ex-doc-go">导出该书</button>
+      </div>
+      <div class="muted" id="ex-note">导出全库书目；需要按条件导出时先在书库页筛选，再回来导出。</div>
+    </div>
+    <div class="block">
+      <h2>uploads 暂存清理</h2>
+      <div class="toolbar">
+        <label class="muted">早于 <input type="number" id="up-scan-age" value="60" min="1" style="width:80px"> 分钟</label>
+        <button id="up-scan">扫描</button>
+        <button id="up-clean">清理（先预览）</button>
+        <span class="muted" id="up-scan-sum"></span>
+      </div>
+      <div id="up-scan-table"><div class="empty">尚未扫描</div></div>
+      <div id="up-trash" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-auth">
+    <div class="block">
+      <h2>登录状态</h2>
+      <div class="muted" id="auth-meta">读取中…</div>
+      <div id="auth-bootstrap" style="display:none;margin-top:10px">
+        <div class="toolbar">
+          <input type="text" id="auth-bs-name" placeholder="管理员用户名" value="admin" style="width:180px">
+          <input type="password" id="auth-bs-pass" placeholder="口令（至少 8 位）" style="width:220px">
+          <button class="primary" id="auth-bs-go">启用登录</button>
+        </div>
+        <div class="muted">启用后，除 /api/auth/* 与翻译接口外的所有 API 都需要登录；MCP 与命令行 token 不受影响。</div>
+      </div>
+    </div>
+    <div class="block">
+      <h2>用户</h2>
+      <div class="toolbar">
+        <input type="text" id="auth-name" placeholder="用户名" style="width:160px">
+        <input type="password" id="auth-pass" placeholder="口令（≥8 位）" style="width:200px">
+        <select id="auth-role"><option value="admin">管理员</option><option value="editor">编辑</option><option value="viewer">只读</option></select>
+        <button class="primary" id="auth-add">新增用户</button>
+        <button id="auth-refresh">刷新</button>
+        <span class="spacer" style="flex:1"></span>
+        <button id="auth-logout">退出登录</button>
+      </div>
+      <div id="auth-users"><div class="empty">加载中…</div></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="hd" id="dlg-hd">编辑</div>
+  <div class="bd" id="dlg-bd"></div>
+  <div class="ft">
+    <button id="dlg-cancel">取消</button>
+    <button class="primary" id="dlg-ok">确定</button>
+  </div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN = "__DANTA_TOKEN__";
+const HEADERS = TOKEN ? { "X-Danta-Token": TOKEN } : {};
+const $ = (sel) => document.querySelector(sel);
+const esc = (t) => String(t == null ? "" : t).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtNum = (n) => Number(n || 0).toLocaleString("zh-CN");
+const fmtBytes = (n) => { n = Number(n || 0); if (n < 1024) return n + " B"; if (n < 1048576) return (n / 1024).toFixed(1) + " KB"; if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB"; return (n / 1073741824).toFixed(2) + " GB"; };
+const fmtTime = (ts) => { if (!ts) return "—"; const d = new Date(ts * 1000); return d.toLocaleString("zh-CN", { hour12: false }); };
+const fmtUptime = (s) => {
+  s = Math.max(0, Number(s || 0));
+  if (s < 60) return Math.round(s) + " 秒";
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + " 分 " + Math.round(s % 60) + " 秒";
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + " 时 " + (m % 60) + " 分";
+  return Math.floor(h / 24) + " 天 " + (h % 24) + " 时";
+};
+
+async function api(path, { params, method = "GET", body, json = true } = {}) {
+  const url = new URL(path, location.origin);
+  for (const [k, v] of Object.entries(params || {})) if (v !== "" && v != null) url.searchParams.set(k, v);
+  const init = { method, headers: { ...HEADERS } };
+  if (body !== undefined) { init.body = body; if (json) init.headers["Content-Type"] = "application/json"; }
+  const res = await fetch(url, init);
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    location.href = "/login";
+    throw new Error("会话已过期，请重新登录");
+  }
+  if (res.status === 403 && data.error && data.error.code === "password_change_required") {
+    location.href = "/login";
+    throw new Error("先换掉临时口令");
+  }
+  if (!res.ok) throw new Error(data.error?.message || ("HTTP " + res.status));
+  return data;
+}
+function toast(msg, err = false) {
+  const box = $("#toast"); const el = document.createElement("div");
+  el.className = err ? "err" : ""; el.textContent = msg; box.appendChild(el);
+  setTimeout(() => el.remove(), err ? 6000 : 3500);
+}
+const state = { collections: [], categories: [], languages: [], lib: { rows: [], total: 0, offset: 0, limit: 100 }, trash: false, me: null, authUsers: [] };
+
+// 能力到页面的映射：服务端按 caps 拦请求，这里只让没权限的入口不出现。
+const ROLE_LABEL = { admin: "管理员", editor: "编辑", viewer: "只读" };
+const PAGE_CAP = {
+  overview: "library.read", library: "library.read", reading: "library.read",
+  collections: "collections.write", upload: "library.upload",
+  uploaders: "privacy", audit: "privacy", maintenance: "maintenance",
+  config: "config.read", service: "service", backup: "backup", auth: "accounts",
+};
+function can(cap) { return !state.me || !cap || (state.me.caps || []).includes(cap); }
+function applyCaps() {
+  document.querySelectorAll("header nav button").forEach((b) => {
+    b.hidden = !can(PAGE_CAP[b.dataset.page]);
+  });
+}
+
+function fillCollectionSelects() {
+  const opts = state.collections.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}（${fmtNum(c.docs)}）</option>`).join("");
+  $("#lib-collection").innerHTML = '<option value="">全部集合</option>' + opts;
+  $("#up-collection").innerHTML = '<option value="">默认集合（待整理）</option>' + state.collections.map((c) => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join("");
+}
+function fillLanguageSelect() {
+  $("#lib-language").innerHTML = '<option value="">全部语言</option>' +
+    state.languages.map((l) => `<option value="${esc(l.name)}">${esc(l.name)}（${fmtNum(l.docs)}）</option>`).join("");
+}
+
+async function loadOverview() {
+  try {
+    const [ov, st] = await Promise.all([api("/api/admin/overview"), api("/api/status")]);
+    const s = ov.status || st;
+    const cards = [
+      ["藏书", fmtNum(s.docs), "本"], ["段落", fmtNum(s.chunks), "块"],
+      ["待嵌入", fmtNum(ov.pending), ov.pending ? "后台在补" : "已补齐"],
+      ["集合", fmtNum(s.collections), "个"], ["回收站", fmtNum(ov.trash?.docs), "本"],
+      ["嵌入模型", s.embedding_model || "未配置", s.dim ? s.dim + " 维" : ""],
+      ["版本", s.version || "—", ""],
+    ];
+    $("#ov-cards").innerHTML = cards.map(([k, v, sub]) =>
+      `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ""}</div>`).join("");
+    $("#ov-meta").innerHTML = [
+      `数据目录：<code>${esc(s.home)}</code>`, `数据库：<code>${esc(s.db)}</code>`,
+      `回收站合计：${fmtNum(ov.trash?.chunks)} 块`,
+    ].join("<br>");
+    renderJobs("#ov-jobs", ov.jobs || []);
+  } catch (e) { toast("概览读取失败：" + e.message, true); }
+}
+
+const STATE_LABEL = { queued: "排队", running: "入库中", done: "完成", skipped: "跳过", failed: "失败", cancelled: "取消" };
+function renderJobs(target, jobs) {
+  const box = $(target);
+  if (!jobs.length) { box.innerHTML = '<div class="empty">暂无任务</div>'; return; }
+  box.innerHTML = jobs.map((j) => {
+    const cls = j.state === "done" ? "ok" : j.state === "failed" ? "fail" : j.state === "running" ? "run" : "";
+    const res = j.result ? ` · ${fmtNum(j.result.pages)} 页 / ${fmtNum(j.result.chunks)} 块` : "";
+    const auto = j.ocr_lang === "auto" || j.ocr_lang_detected;
+    const shown = j.ocr_lang_detected || j.ocr_lang;
+    const lang = shown ? ` · OCR ${auto && j.ocr_lang_detected ? "自动→" : ""}${esc(shown)}` : "";
+    const cancel = j.can_cancel ? `<button data-cancel="${esc(j.id)}">取消</button>` : "";
+    const when = j.finished_at || j.created_at;
+    return `<div class="job"><span class="chip ${cls}">${esc(STATE_LABEL[j.state] || j.state)}</span>
+      <span class="name">${esc(j.name)}</span>
+      <span class="muted">→ ${esc(j.collection)}${lang}${res}</span>
+      <span class="spacer" style="flex:1"></span>
+      <span class="muted" style="font-size:12px">${esc(j.error || j.message || "")}</span>
+      <span class="muted" style="font-size:12px;white-space:nowrap">${esc(fmtTime(when))}</span>${cancel}</div>`;
+  }).join("");
+}
+
+async function loadOcrLangs() {
+  const sel = $("#up-ocr-lang");
+  try {
+    const data = await api("/api/admin/ocr-langs");
+    const langs = data.langs || [];
+    const def = data.default || "";
+    if (!langs.length) {
+      sel.innerHTML = '<option value="">没有可用的 OCR 语言包</option>';
+    } else {
+      sel.innerHTML = '<option value="auto">自动识别</option>' +
+        `<option value="">按配置${def ? "（" + esc(def) + "）" : ""}</option>` +
+        langs.map((name) => `<option value="${esc(name)}">${esc(name)}</option>`).join("");
+      sel.value = "auto";
+    }
+    if (data.error) toast("OCR 语言读取失败：" + data.error, true);
+  } catch (e) { /* 未启用登录时读不到，忽略 */ }
+}
+
+async function loadCollections() {
+  try {
+    const [data, cats] = await Promise.all([api("/api/admin/collections"), api("/api/admin/categories")]);
+    state.collections = data.collections || [];
+    state.categories = cats.categories || [];
+    fillCollectionSelects();
+    $("#col-table").innerHTML = renderCollectionTable(state.collections);
+  } catch (e) { toast("集合读取失败：" + e.message, true); }
+}
+function renderCollectionTable(list) {
+  if (!list.length) return '<div class="empty">还没有集合</div>';
+  return `<table><thead><tr><th>集合</th><th>可见性</th><th>书</th><th>字号</th><th>引用策略</th><th>分类</th><th>说明</th><th></th></tr></thead><tbody>` +
+    list.map((c, i) => `<tr>
+      <td><span class="title">${esc(c.name)}</span></td>
+      <td><span class="tag">${esc(c.access || "—")}</span></td>
+      <td class="num">${fmtNum(c.docs)}</td><td class="num">${fmtNum(c.chars)}</td>
+      <td>${esc(c.cite_policy || "—")}</td>
+      <td><span class="sub">${esc((c.categories || []).join("、") || "—")}</span></td>
+      <td><span class="sub">${esc(c.description || "")}</span></td>
+      <td><button data-edit="${i}">编辑</button></td>
+    </tr>`).join("") + "</tbody></table>";
+}
+
+function collectionOptions(selected) {
+  const list = state.collections.map((c) => `<option value="${esc(c.name)}" ${c.name === selected ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  return `<select id="dlg-collection">${list}</select>`;
+}
+
+function openDialog(title, html, onOk) {
+  $("#dlg-hd").textContent = title;
+  $("#dlg-bd").innerHTML = html;
+  $("#dlg-ok").disabled = false;
+  const dlg = $("#dlg");
+  const close = () => dlg.close();
+  $("#dlg-cancel").onclick = close;
+  $("#dlg-ok").onclick = async () => {
+    $("#dlg-ok").disabled = true;
+    try { await onOk(); close(); } catch (e) { toast(e.message, true); $("#dlg-ok").disabled = false; }
+  };
+  dlg.showModal();
+}
+
+function selectedIds() {
+  return Array.from(document.querySelectorAll(".lib-check:checked")).map((el) => Number(el.value));
+}
+function refreshBulk() {
+  const n = selectedIds().length;
+  for (const id of ["act-restore", "act-move", "act-language", "act-trash", "act-rename", "act-purge"]) $("#" + id).disabled = n === 0;
+  $("#act-purge").disabled = n === 0;
+}
+
+async function loadLibrary(resetOffset = false) {
+  if (resetOffset) state.lib.offset = 0;
+  const trash = $("#lib-trash").checked;
+  state.trash = trash;
+  try {
+    const data = await api("/api/admin/library", { params: {
+      q: $("#lib-q").value.trim(), collections: $("#lib-collection").value,
+      language: $("#lib-language").value, sort: $("#lib-sort").value,
+      trash: trash ? 1 : 0, limit: state.lib.limit, offset: state.lib.offset,
+    }});
+    state.lib.rows = data.rows || [];
+    state.lib.total = data.total || 0;
+    state.languages = data.languages || [];
+    fillLanguageSelect();
+    $("#lib-count").textContent = `共 ${fmtNum(state.lib.total)} 本 · 当前显示 ${state.lib.rows.length} 本`;
+    const shown = state.lib.offset + state.lib.rows.length;
+    $("#lib-page").textContent = state.lib.total ? `${state.lib.offset + 1}–${shown} / ${fmtNum(state.lib.total)}` : "";
+    $("#lib-prev").disabled = state.lib.offset <= 0;
+    $("#lib-next").disabled = shown >= state.lib.total;
+    $("#lib-table").innerHTML = renderLibraryTable(state.lib.rows, trash);
+  } catch (e) { toast("书库读取失败：" + e.message, true); }
+}
+function renderLibraryTable(rows, trash) {
+  if (!rows.length) return `<div class="empty">${trash ? "回收站是空的" : "没有匹配的书"}</div>`;
+  return `<table><thead><tr><th style="width:28px"><input type="checkbox" id="lib-all"></th>
+    <th>书名</th><th>集合</th><th>语言</th><th>页</th><th>字</th><th>时间</th></tr></thead><tbody>` +
+    rows.map((r) => `<tr>
+      <td><input type="checkbox" class="lib-check" value="${r.id}"></td>
+      <td><div class="title">${esc(r.title)}</div><div class="sub">${esc(r.source_type || "")}${r.trash ? " · 回收站" : ""}${r.quality?.length ? " · " + esc(r.quality.join("、")) : ""}</div></td>
+      <td>${esc(r.collection)}</td><td>${esc(r.language || "—")}</td>
+      <td class="num">${fmtNum(r.pages)}</td><td class="num">${fmtNum(r.chars)}</td>
+      <td class="num"><span class="sub">${esc(fmtTime(r.added_at))}</span></td>
+    </tr>`).join("") + "</tbody></table>";
+}
+
+async function libAction(action, payload = {}) {
+  const ids = selectedIds();
+  if (!ids.length) return;
+  const label = ({trash:"移入回收站",restore:"恢复",purge:"彻底删除",rename:"改名",move:"移动",language:"改语言"})[action];
+  const res = await api("/api/admin/library", { method: "POST", body: JSON.stringify({ action, ids, ...payload }) });
+  // The API reports per-document results; reporting the selection size hid failed books.
+  const okCount = Array.isArray(res.ok) ? res.ok.length : ids.length;
+  const failed = Array.isArray(res.failed) ? res.failed : [];
+  if (failed.length) {
+    toast(`已${label} ${okCount} 本，${failed.length} 本失败：${failed[0].reason || "未知原因"}`, true);
+  } else {
+    toast(`已${label} ${okCount} 本`);
+  }
+  await loadLibrary();
+}
+
+async function openRename() {
+  const ids = selectedIds();
+  if (!ids.length) return;
+  const cur = state.lib.rows.find((r) => r.id === ids[0]);
+  openDialog("改书名", `<label class="f">新书名<input id="dlg-title" value="${esc(cur?.title || "")}"></label>`,
+    async () => { const title = $("#dlg-title").value.trim(); if (!title) throw new Error("书名不能为空"); await libAction("rename", { title }); });
+}
+async function openMove() {
+  const ids = selectedIds();
+  if (!ids.length) return;
+  openDialog("移动到集合", `<label class="f">目标集合${collectionOptions("")}</label>`,
+    async () => { await libAction("move", { collection: $("#dlg-collection").value }); });
+}
+async function openLanguage() {
+  openDialog("设置语言", `<label class="f">语言代码（如 zh / ru / en）<input id="dlg-lang" value="zh"></label>`,
+    async () => { await libAction("language", { language: $("#dlg-lang").value.trim() }); });
+}
+
+async function purgeSelected() {
+  const ids = selectedIds();
+  if (!ids.length) return;
+  if (!confirm(`把选中的 ${ids.length} 本书从回收站彻底删除？正文与向量都会删除，不可恢复。`)) return;
+  await libAction("purge");
+}
+
+async function openCollectionCreate() {
+  openDialog("新建集合",
+    `<label class="f">名称<input id="dlg-name" placeholder="如：托洛茨基研究"></label>
+     <label class="f">说明<textarea id="dlg-desc"></textarea></label>
+     <label class="f">可见性<select id="dlg-access"><option>allowlist</option><option>admin</option><option>groups</option></select></label>
+     <label class="f">引用策略<input id="dlg-policy" value="none" list="policy-list"><datalist id="policy-list"><option>none</option><option>quote_only</option><option>attest</option></datalist></label>
+     <label class="f">分类（用顿号或逗号分隔）<input id="dlg-cats"></label>`,
+    async () => {
+      const name = $("#dlg-name").value.trim();
+      if (!name) throw new Error("名称不能为空");
+      await api("/api/admin/collection", { method: "POST", body: JSON.stringify({
+        action: "create", name, description: $("#dlg-desc").value.trim(),
+        access: $("#dlg-access").value, policy: $("#dlg-policy").value.trim(),
+        categories: splitCats($("#dlg-cats").value),
+      })});
+      toast("集合已建： " + name); await loadCollections(); await loadLibrary(true);
+    });
+}
+function splitCats(text) {
+  return String(text || "").split(/[、,，;；\s]+/).map((s) => s.trim()).filter(Boolean);
+}
+async function openCollectionEdit(index) {
+  const c = state.collections[index];
+  openDialog("编辑集合 · " + c.name,
+    `<label class="f">名称<input id="dlg-name" value="${esc(c.name)}"></label>
+     <label class="f">说明<textarea id="dlg-desc">${esc(c.description || "")}</textarea></label>
+     <label class="f">可见性<select id="dlg-access">${["allowlist","admin","groups"].map((v) => `<option ${v === c.access ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+     <label class="f">引用策略<input id="dlg-policy" value="${esc(c.cite_policy || "")}"></label>
+     <label class="f">分类（用顿号或逗号分隔）<input id="dlg-cats" value="${esc((c.categories || []).join("、"))}"></label>`,
+    async () => {
+      const payload = { action: "update", name: c.name, new_name: $("#dlg-name").value.trim(),
+        description: $("#dlg-desc").value, access: $("#dlg-access").value,
+        policy: $("#dlg-policy").value.trim(), categories: splitCats($("#dlg-cats").value) };
+      await api("/api/admin/collection", { method: "POST", body: JSON.stringify(payload) });
+      toast("集合已更新： " + (payload.new_name || c.name));
+      await loadCollections(); await loadLibrary(true);
+    });
+}
+
+// 选文件只入待传列表；点了「开始上传」才发请求，这样集合 / OCR / 重复策略可以先核对。
+let stagedFiles = [];
+let uploading = false;
+const sameFile = (a, b) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+
+function stageFiles(fileList) {
+  if (uploading) { toast("正在上传，等这一批结束再选文件", true); return; }
+  const incoming = Array.from(fileList || []);
+  if (!incoming.length) return;
+  const before = stagedFiles.length;
+  for (const f of incoming) if (!stagedFiles.some((s) => sameFile(s, f))) stagedFiles.push(f);
+  $("#file").value = "";
+  renderStaged();
+  if (stagedFiles.length === before) toast("这些文件已经在待传列表里");
+}
+
+function renderStaged() {
+  const n = stagedFiles.length;
+  $("#up-start").disabled = !n || uploading;
+  $("#up-clear").disabled = !n || uploading;
+  $("#up-start").textContent = n ? `开始上传（${n}）` : "开始上传";
+  $("#up-hint").textContent = n
+    ? "核对上面的目标集合、OCR 语言和重复策略，再点「开始上传」。"
+    : "选择或拖入文件后不会立即上传；核对上面的选项，再点「开始上传」。";
+  const box = $("#up-staged");
+  if (!n) { box.innerHTML = '<div class="empty">未选择文件</div>'; return; }
+  box.innerHTML = stagedFiles.map((f, i) =>
+    `<div class="job"><span class="name">${esc(f.name)}</span><span class="muted">${fmtBytes(f.size)}</span>` +
+    `<span class="spacer" style="flex:1"></span>` +
+    `<button data-unstage="${i}" ${uploading ? "disabled" : ""}>移除</button></div>`).join("");
+}
+
+async function startUploads() {
+  if (uploading || !stagedFiles.length) return;
+  const opts = {
+    collection: $("#up-collection").value,
+    on_duplicate: $("#up-dup").value,
+    ocr_lang: $("#up-ocr-lang").value,
+    ocr_remote: $("#up-remote").checked ? "1" : "",
+  };
+  uploading = true;
+  renderStaged();
+  const batch = stagedFiles.slice();
+  const failed = [];
+  for (const f of batch) {
+    const params = new URLSearchParams({ filename: f.name, ...opts });
+    try {
+      const res = await fetch("/api/admin/upload?" + params.toString(), { method: "POST", headers: { ...HEADERS, "Content-Type": "application/octet-stream" }, body: f });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error?.message || ("HTTP " + res.status));
+      toast("已入队：" + f.name);
+    } catch (e) { failed.push(f); toast(f.name + " 上传失败：" + e.message, true); }
+  }
+  uploading = false;
+  stagedFiles = failed;
+  renderStaged();
+  ensurePolling();
+  pollJobs();
+}
+
+let pollTimer = null;
+// The timer used to be cleared when the queue went idle; the next upload then sat on
+// 「排队中」until the operator re-entered the page. Starting it again is enough.
+function ensurePolling() { if (!pollTimer) pollTimer = setInterval(pollJobs, 2000); }
+async function pollJobs() {
+  try {
+    const data = await api("/api/admin/uploads");
+    renderJobs("#up-jobs", data.jobs || []);
+    renderJobs("#ov-jobs", data.jobs || []);
+    const remote = await api("/api/admin/ocr-tasks").catch(() => null);
+    if (remote) renderOcrTasks(remote);
+    const running = (data.jobs || []).some((j) => j.state === "queued" || j.state === "running" || j.state === "waiting")
+      || (remote && remote.active > 0);
+    if (!running && pollTimer) { clearInterval(pollTimer); pollTimer = null; loadOverview(); loadLibrary(true); loadCollections(); }
+  } catch (e) { /* transient */ }
+}
+
+const OCR_STATE_LABEL = { queued: "等待 worker", claimed: "worker 处理中", done: "完成", failed: "失败", cancelled: "取消" };
+function renderOcrTasks(data) {
+  const note = $("#ocr-remote-note");
+  const workers = data.workers || [];
+  note.textContent = [
+    `在线 worker：${workers.length ? workers.join("、") : "无"}`,
+    `等待上限：${fmtNum(data.wait_seconds)} 秒`,
+    data.fallback ? "没人认领时本机兜底" : "没人认领时任务失败",
+  ].join(" · ");
+  const box = $("#up-ocr-tasks");
+  const tasks = data.tasks || [];
+  if (!tasks.length) { box.innerHTML = '<div class="empty">暂无任务</div>'; return; }
+  box.innerHTML = tasks.map((t) => {
+    const cls = t.state === "done" ? "ok" : t.state === "failed" ? "fail" : t.state === "claimed" ? "run" : "";
+    const who = t.worker ? ` · ${esc(t.worker)}` : "";
+    const lang = t.lang ? ` · OCR ${esc(t.lang)}` : "";
+    const cancel = (t.state === "queued" || t.state === "claimed")
+      ? `<button data-cancel-task="${esc(t.id)}">取消</button>` : "";
+    return `<div class="job"><span class="chip ${cls}">${esc(OCR_STATE_LABEL[t.state] || t.state)}</span>
+      <span class="name">${esc(t.name)}</span>
+      <span class="muted">→ ${esc(t.collection)}${lang}${who}</span>
+      <span class="spacer" style="flex:1"></span>
+      <span class="muted" style="font-size:12px">${esc(t.error || "")}</span>
+      <span class="muted" style="font-size:12px;white-space:nowrap">${esc(fmtTime(t.created_at))}</span>${cancel}</div>`;
+  }).join("");
+}
+
+// ---- 上传者 / 配额 ----
+async function loadUploaders() {
+  try {
+    const [data, known] = await Promise.all([
+      api("/api/admin/uploaders"),
+      api("/api/admin/members").catch(() => ({ rows: [] })),
+    ]);
+    const quota = data.quota || 0;
+    const roster = data.roster || [];
+    const today = data.today || [];
+    const cards = [
+      ["每人每天上限", quota ? quota + " 本" : "不限", quota ? "" : "当前不限本数"],
+      ["名单里", fmtNum(roster.length), "人"],
+      ["今天已传", fmtNum(today.reduce((a, r) => a + r.used, 0)), "本"],
+      ["待答复", fmtNum((data.waiting || []).length), "个"],
+    ];
+    $("#up-cards").innerHTML = cards.map(([k, v, s]) =>
+      `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${s ? `<div class="s">${esc(s)}</div>` : ""}</div>`).join("");
+    $("#up-quota").value = quota;
+    $("#up-roster").innerHTML = roster.length
+      ? `<table><thead><tr><th>成员</th><th>openid</th><th>身份</th><th></th></tr></thead><tbody>` +
+        roster.map((r) => `<tr><td>${r.name ? esc(r.name) : '<span class="muted">（未记名）</span>'}</td>
+          <td><code title="${esc(r.id)}">${esc(String(r.id).slice(0, 8))}…</code></td>
+          <td>${r.admin ? "管理员" : "名单"}</td>
+          <td><button class="danger" data-unwho="${esc(r.id)}">移出</button></td></tr>`).join("") +
+        `</tbody></table>`
+      : '<div class="empty">名单为空：除了管理员，没人能传书</div>';
+    const problems = data.roster_problems || [];
+    $("#up-problems").innerHTML = problems.length
+      ? problems.map((p) => `<div class="muted">⚠ ${esc(p)}</div>`).join("") : "";
+    const members = known.rows || [];
+    $("#up-members").innerHTML = members.length
+      ? `<table><thead><tr><th>昵称</th><th>openid</th><th>身份</th><th></th></tr></thead><tbody>` +
+        members.map((m) => `<tr><td>${m.name ? esc(m.name) : '<span class="muted">（未记名）</span>'}</td>
+          <td><code title="${esc(m.id)}">${esc(m.short || String(m.id).slice(0, 8))}…</code></td>
+          <td>${m.admin ? "管理员" : m.in_roster ? "名单" : ""}</td>
+          <td>${m.in_roster || m.admin ? "" : `<button class="primary" data-addwho="${esc(m.id)}">加入名单</button>`}</td></tr>`).join("") +
+        `</tbody></table>`
+      : '<div class="empty">还没有见过任何成员：等有人给机器人发一条消息</div>';
+    $("#up-today").innerHTML = today.length
+      ? `<table><thead><tr><th>上传者</th><th>今天</th><th></th></tr></thead><tbody>` +
+        today.map((r) => `<tr><td>${esc(r.name || r.id)}</td><td>${fmtNum(r.used)} 本${quota ? " / " + quota : ""}</td>
+          <td>${r.in_roster ? "" : '<span class="muted">已不在名单</span>'}</td></tr>`).join("") + `</tbody></table>`
+      : '<div class="empty">今天还没有人上传</div>';
+    const waiting = data.waiting || [];
+    $("#up-waiting").innerHTML = waiting.length
+      ? `<table><thead><tr><th>书名</th><th>上传者</th><th>相似度</th><th>剩余</th></tr></thead><tbody>` +
+        waiting.map((w) => `<tr><td>${esc(w.title)}</td><td>${esc(w.name || w.uploader)}</td>
+          <td>${(Number(w.similarity || 0) * 100).toFixed(0)}%</td><td>${fmtNum(w.left_minutes)} 分钟</td></tr>`).join("") +
+        `</tbody></table>`
+      : '<div class="empty">没有待答复的重复确认</div>';
+  } catch (e) { toast("上传名单读取失败：" + e.message, true); }
+}
+
+async function addUploader() {
+  const value = ($("#up-openid").value || "").trim();
+  if (!value) { toast("先填昵称或 openid", true); return; }
+  try {
+    await api("/api/admin/uploader", { method: "POST", body: JSON.stringify({ action: "add", entries: [value] }) });
+    $("#up-openid").value = "";
+    toast("已加入名单");
+    loadUploaders();
+  } catch (e) { toast("加入失败：" + e.message, true); }
+}
+
+async function addUploaderById(openid) {
+  if (!openid) return;
+  try {
+    await api("/api/admin/uploader", { method: "POST", body: JSON.stringify({ action: "add", entries: [openid] }) });
+    toast("已加入名单");
+    loadUploaders();
+  } catch (e) { toast("加入失败：" + e.message, true); }
+}
+
+async function removeUploader(openid) {
+  if (!confirm("把 " + openid + " 从上传名单里移出？")) return;
+  try {
+    await api("/api/admin/uploader", { method: "POST", body: JSON.stringify({ action: "remove", entries: [openid] }) });
+    toast("已移出名单");
+    loadUploaders();
+  } catch (e) { toast("移出失败：" + e.message, true); }
+}
+
+async function saveQuota() {
+  const quota = Number($("#up-quota").value || 0);
+  try {
+    await api("/api/admin/quota", { method: "POST", body: JSON.stringify({ quota }) });
+    toast(quota ? ("已保存：每人每天 " + quota + " 本") : "已保存：不限本数");
+    loadUploaders();
+  } catch (e) { toast("配额保存失败：" + e.message, true); }
+}
+
+// ---- 审计 ----
+async function loadAudit() {
+  try {
+    const data = await api("/api/admin/audit", { params: { event: $("#au-event").value, limit: 300 } });
+    const rows = data.rows || [];
+    $("#au-path").textContent = data.path || "";
+    $("#au-table").innerHTML = rows.length
+      ? `<table><thead><tr><th>时间</th><th>事件</th><th>结果</th><th>上传者</th><th>书名</th><th>说明</th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.ts || "")}</td>
+          <td>${esc(r.event || "")}</td><td>${esc(r.outcome || "")}</td>
+          <td>${esc(r.name || r.uploader || "")}</td><td>${esc(r.title || "")}</td>
+          <td class="muted">${esc(r.reason || r.note || r.result || "")}</td></tr>`).join("") + `</tbody></table>`
+      : '<div class="empty">没有审计记录</div>';
+  } catch (e) { toast("审计读取失败：" + e.message, true); }
+}
+
+// ---- 维护 ----
+async function loadMaintenance() {
+  try {
+    const st = await api("/api/admin/maintenance");
+    const db = st.db || {};
+    const pairs = [
+      ["数据目录", st.home], ["数据库", db.path], ["库大小", fmtBytes(db.size)],
+      ["WAL", fmtBytes(db.wal_size)], ["页数 × 页大小", `${fmtNum(db.pragma_page_count)} × ${fmtNum(db.pragma_page_size)}`],
+      ["空闲页", fmtNum(db.pragma_freelist_count)], ["日志模式", db.pragma_journal_mode],
+      ["藏书", `${fmtNum(st.docs)} 本`], ["段落", `${fmtNum(st.chunks)} 块`],
+      ["待嵌入", `${fmtNum(st.embedded_pending)} 块`],
+      ["回收站", `${fmtNum(st.trash && st.trash.docs)} 本 / ${fmtNum(st.trash && st.trash.chunks)} 块`],
+      ["uploads 暂存", `${fmtNum(st.uploads && st.uploads.files)} 个 / ${fmtBytes(st.uploads && st.uploads.bytes)}`],
+      ["logs", `${fmtNum(st.logs && st.logs.files)} 个 / ${fmtBytes(st.logs && st.logs.bytes)}`],
+    ];
+    $("#mt-status").innerHTML = `<table><tbody>` + pairs.map(([k, v]) =>
+      `<tr><th style="width:170px">${esc(k)}</th><td><code>${esc(v == null ? "—" : v)}</code></td></tr>`).join("") + `</tbody></table>`;
+  } catch (e) { toast("维护信息读取失败：" + e.message, true); }
+}
+
+async function runMaintenance(action, label) {
+  if (action === "vacuum" && !confirm("VACUUM 会重写整个库文件（6 GB 级，可能几分钟），期间写入会等待。继续？")) return;
+  const box = $("#mt-result");
+  box.textContent = label + " 进行中…";
+  try {
+    const res = await api("/api/admin/maintenance", { method: "POST", body: JSON.stringify({ action }) });
+    let text = Array.isArray(res.result) ? res.result.join("；") : String(res.result || "");
+    if (res.result && typeof res.result === "object" && !Array.isArray(res.result)) text = `回填 ${res.result.filled} 本，跳过 ${res.result.skipped} 本`;
+    box.textContent = (res.ok ? "✔ " : "✘ ") + label + "（" + res.elapsed_s + "s）：" + text;
+    toast(res.ok ? (label + "完成") : (label + "报告问题"), !res.ok);
+    loadMaintenance();
+  } catch (e) { box.textContent = label + " 失败：" + e.message; toast(label + "失败：" + e.message, true); }
+}
+
+// ---- 阅读与试检索 ----
+const rdState = { doc: null, chunks: { total: 0, offset: 0, limit: 20, rows: [] } };
+
+async function runSearch() {
+  const q = $("#rd-q").value.trim();
+  if (!q) { toast("先输入查询", true); return; }
+  const cols = $("#rd-cols").value.split(/[,，、\s]+/).map((s) => s.trim()).filter(Boolean);
+  $("#rd-meta").textContent = "检索中…";
+  try {
+    const data = await api("/api/admin/search", { params: {
+      q, k: $("#rd-k").value, collections: cols.join(","), rerank: $("#rd-rerank").value,
+      like: $("#rd-like").value, aggregate: $("#rd-agg").value,
+      text: $("#rd-text").checked ? 1 : 0,
+    }});
+    const p = data.params || {};
+    $("#rd-meta").innerHTML = `用时 <b>${fmtNum(data.elapsed_ms)}</b> ms · 通道 ` +
+      Object.entries(data.channels || {}).map(([k, v]) => `<span class="tag">${esc(k)} ${fmtNum(v)}</span>`).join(" ") +
+      (data.exact_quote ? ' · <span class="tag">原文命中</span>' : "") +
+      (data.degraded ? ' · <span class="chip fail">降级</span>' : "") +
+      `<br>参数：k=${p.k} · rerank=${p.rerank} · like=${esc(p.like_mode)} · aggregate=${p.doc_aggregate}` +
+      ((data.notes || []).length ? `<br>notes：${esc((data.notes || []).join("；"))}` : "");
+    const hits = data.hits || [];
+    $("#rd-hits").innerHTML = (hits.length
+      ? `<table class="hits"><thead><tr><th>#</th><th>书名 / 位置</th><th>分数</th><th>预览</th></tr></thead><tbody>` +
+        hits.map((h) => `<tr data-doc="${h.doc_id}" data-ord="${h.ordinal}">
+          <td class="num">${h.rank}</td>
+          <td><div class="title">${esc(h.title)}</div><div class="sub">${esc(h.collection)} · doc ${h.doc_id} · 块 ${h.ordinal} · 第 ${fmtNum(h.page)} 页</div></td>
+          <td class="num">${Number(h.score || 0).toFixed(3)}</td>
+          <td class="preview">${esc(String(h.preview || h.context || "").slice(0, 180))}</td></tr>`).join("") +
+        "</tbody></table>"
+      : '<div class="empty">没有命中</div>') +
+      ((data.title_docs || []).length
+        ? `<div class="muted" style="margin-top:8px">标题命中：` +
+          data.title_docs.map((t) => `${esc(t.title)}（${esc(t.reason || "")}）`).join("；") + "</div>"
+        : "");
+  } catch (e) { $("#rd-meta").textContent = ""; toast("检索失败：" + e.message, true); }
+}
+
+async function openDoc(docId, ordinal) {
+  if (!docId) { toast("先填 doc_id", true); return; }
+  $("#rd-doc").value = docId;
+  try {
+    const d = await api("/api/admin/doc/" + docId);
+    rdState.doc = d;
+    $("#rd-doc-meta").textContent = `${d.title} · ${fmtNum(d.chunks)} 块 · ${fmtNum(d.pages)} 页`;
+    $("#rd-doc-detail").innerHTML = `<table class="kv"><tbody>` + [
+      ["书名", d.title], ["集合", d.collection], ["来源", d.source], ["类型", d.source_type],
+      ["语言", d.language || "—"], ["页数", fmtNum(d.pages)], ["字符", fmtNum(d.chars)],
+      ["块数", fmtNum(d.chunks)], ["入库", fmtTime(d.added_at)], ["回收站", d.trash ? "是" : "否"],
+      ["质量", (d.quality || []).join("、") || "—"],
+    ].map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v == null ? "—" : v)}</td></tr>`).join("") + `</tbody></table>`;
+    await loadChunks(0);
+    if (ordinal != null) await loadChunk(ordinal, 2);
+  } catch (e) { toast("打开失败：" + e.message, true); }
+}
+
+async function loadChunks(offset) {
+  if (!rdState.doc) return;
+  rdState.chunks.offset = Math.max(0, Number(offset) || 0);
+  try {
+    const data = await api(`/api/admin/doc/${rdState.doc.id}/chunks`,
+      { params: { offset: rdState.chunks.offset, limit: 20 } });
+    rdState.chunks = { total: data.total, offset: data.offset, limit: data.limit, rows: data.rows || [] };
+    $("#rd-chunks").innerHTML = rdState.chunks.rows.length
+      ? `<table><thead><tr><th>块</th><th>页</th><th>字符</th><th>预览</th><th></th></tr></thead><tbody>` +
+        rdState.chunks.rows.map((r) => `<tr><td class="num">${r.ordinal}</td><td class="num">${fmtNum(r.page)}</td>
+          <td class="num">${fmtNum(r.chars)}</td><td class="preview">${esc(r.preview)}</td>
+          <td><button data-chunk="${r.ordinal}">读</button></td></tr>`).join("") + "</tbody></table>"
+      : '<div class="empty">没有块</div>';
+    const shown = rdState.chunks.offset + rdState.chunks.rows.length;
+    $("#rd-page").textContent = rdState.chunks.total
+      ? `${rdState.chunks.offset + 1}–${shown} / ${fmtNum(rdState.chunks.total)}` : "";
+    $("#rd-prev").disabled = rdState.chunks.offset <= 0;
+    $("#rd-next").disabled = shown >= rdState.chunks.total;
+  } catch (e) { toast("块列表失败：" + e.message, true); }
+}
+
+async function loadChunk(ordinal, span) {
+  try {
+    const data = await api(`/api/admin/doc/${rdState.doc.id}/chunk/${ordinal}`, { params: { span: span == null ? 2 : span } });
+    $("#rd-chunk-view").innerHTML = `<h2 style="font-size:14px;margin:14px 0 8px">${esc(data.title)} · 块 ${data.ordinal}</h2>` +
+      (data.chunks || []).map((c) => `<div class="chunk"><div class="meta">块 ${c.ordinal} · 第 ${fmtNum(c.page)} 页${c.label ? " · " + esc(c.label) : ""}</div><div class="text">${esc(c.text)}</div></div>`).join("");
+    $("#rd-chunk-view").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  } catch (e) { toast("读取块失败：" + e.message, true); }
+}
+
+// ---- 配置台 ----
+const cfgState = { schema: [], values: {}, original: {}, dirty: new Set(), draft: new Map() };
+
+async function loadConfig() {
+  try {
+    const data = await api("/api/admin/config");
+    cfgState.schema = data.schema || [];
+    cfgState.values = Object.assign({}, data.values || {});
+    cfgState.original = Object.assign({}, data.values || {});
+    cfgState.dirty = new Set();
+    cfgState.draft = new Map();
+    const sections = [...new Set(cfgState.schema.map((s) => s.section || "其它"))];
+    if ($("#cfg-section").options.length <= 1) {
+      $("#cfg-section").innerHTML = '<option value="">全部小节</option>' +
+        sections.map((s) => `<option>${esc(s)}</option>`).join("");
+    }
+    $("#cfg-meta").innerHTML = `配置文件 <code>${esc(data.path)}</code>${data.exists ? "" : "（不存在，保存时创建）"} · ` +
+      (data.mtime ? "修改于 " + esc(fmtTime(data.mtime)) : "") +
+      (data.dirty ? ' · <span class="chip run">有非默认值</span>' : "");
+    renderConfig();
+    loadConfigBackups();
+  } catch (e) { toast("配置读取失败：" + e.message, true); }
+}
+
+function cfgControl(item, value) {
+  const key = esc(item.key);
+  if (value === "<已隐藏>") return `<input type="text" value="<已隐藏>" disabled title="本机隐私项，只有 owner 能看和改">`;
+  if (item.type === "bool") return `<input type="checkbox" data-cfg="${key}" ${value ? "checked" : ""}>`;
+  if (item.type === "enum") return `<select data-cfg="${key}">` +
+    (item.options || []).map((o) => `<option ${String(o) === String(value) ? "selected" : ""}>${esc(o)}</option>`).join("") + `</select>`;
+  if (item.type === "int" || item.type === "float") return `<input type="number" data-cfg="${key}" step="${item.type === "int" ? 1 : "any"}"` +
+    ` value="${esc(value == null ? "" : value)}"${item.min != null ? ` min="${item.min}"` : ""}${item.max != null ? ` max="${item.max}"` : ""}>`;
+  if (item.type === "list_str") return `<textarea data-cfg="${key}">${esc((value || []).join("\n"))}</textarea>`;
+  if (item.type === "json") return `<textarea data-cfg="${key}" style="min-height:130px">${esc(JSON.stringify(value == null ? null : value, null, 2))}</textarea>`;
+  if (item.secret) return `<input type="password" data-cfg="${key}" autocomplete="new-password" placeholder="${value ? "已设置，留空表示不改" : "未设置"}">`;
+  return `<input type="text" data-cfg="${key}" value="${esc(value == null ? "" : value)}">`;
+}
+
+function renderConfig() {
+  const section = $("#cfg-section").value;
+  const onlyDirty = $("#cfg-only-dirty").checked;
+  const rows = cfgState.schema.filter((item) =>
+    (!section || (item.section || "其它") === section) && (!onlyDirty || cfgState.dirty.has(item.key)));
+  if (!rows.length) { $("#cfg-form").innerHTML = '<div class="empty">没有可显示的配置项</div>'; return; }
+  let html = "", last = null;
+  for (const item of rows) {
+    const sec = item.section || "其它";
+    if (sec !== last) { html += `<div class="muted" style="margin:12px 0 4px;font-weight:600">${esc(sec)}</div>`; last = sec; }
+    const badge = item.reload === "restart" ? '<span class="badge">需重启</span>'
+      : item.reload === "next" ? '<span class="badge">下次检索生效</span>' : '<span class="badge">立即生效</span>';
+    html += `<div class="cfg-row${cfgState.dirty.has(item.key) ? " dirty" : ""}" data-row="${esc(item.key)}">
+      <div><div class="lbl">${esc(item.label || item.key)}${badge}</div>
+        <div class="help">${esc(item.help || "")}</div>
+        <div class="help"><code>${esc(item.key)}</code></div></div>
+      <div>${cfgControl(item, cfgState.draft.has(item.key) ? cfgState.draft.get(item.key) : cfgState.values[item.key])}</div></div>`;
+  }
+  $("#cfg-form").innerHTML = html;
+}
+
+function cfgSame(item, a, b) {
+  if (item.type === "list_str") return JSON.stringify(a || []) === JSON.stringify(b || []);
+  if (item.type === "json") return JSON.stringify(a == null ? null : a) === JSON.stringify(b == null ? null : b);
+  if (item.type === "int" || item.type === "float") return Number(a) === Number(b);
+  if (item.type === "bool") return !!a === !!b;
+  return String(a == null ? "" : a) === String(b == null ? "" : b);
+}
+
+function readCfgField(el, item) {
+  if (item.type === "bool") return { ok: true, value: el.checked };
+  if (item.type === "int" || item.type === "float") {
+    if (el.value === "") return { ok: false };
+    return { ok: true, value: Number(el.value) };
+  }
+  if (item.type === "list_str") {
+    return { ok: true, value: el.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) };
+  }
+  if (item.type === "json") {
+    if (!el.value.trim()) return { ok: true, value: null };
+    try { return { ok: true, value: JSON.parse(el.value) }; }
+    catch { throw new Error((item.label || item.key) + " 不是合法 JSON"); }
+  }
+  if (item.secret && !el.value) return { ok: false };
+  return { ok: true, value: el.value };
+}
+
+function collectCfgUpdates() {
+  const byKey = new Map(cfgState.schema.map((s) => [s.key, s]));
+  const updates = {};
+  const seen = new Set();
+  for (const el of document.querySelectorAll("#cfg-form [data-cfg]")) {
+    const item = byKey.get(el.dataset.cfg);
+    if (!item) continue;
+    seen.add(item.key);
+    const got = readCfgField(el, item);
+    if (!got.ok) continue;
+    if (!cfgSame(item, cfgState.original[item.key], got.value)) updates[item.key] = got.value;
+  }
+  // Rows edited in a section that is no longer on screen are only in the draft.
+  for (const [key, value] of cfgState.draft) {
+    if (seen.has(key)) continue;
+    const item = byKey.get(key);
+    if (!item) continue;
+    if (!cfgSame(item, cfgState.original[key], value)) updates[key] = value;
+  }
+  return updates;
+}
+
+async function saveConfig() {
+  let updates;
+  try { updates = collectCfgUpdates(); } catch (e) { toast(e.message, true); return; }
+  if (!Object.keys(updates).length) { $("#cfg-result").textContent = "没有改动。"; return; }
+  $("#cfg-result").textContent = "保存中…";
+  try {
+    const res = await api("/api/admin/config", { method: "POST", body: JSON.stringify({ updates }) });
+    $("#cfg-result").innerHTML = `已保存 ${res.changed.length} 项` +
+      (res.backup ? ` · 备份 <code>${esc(res.backup)}</code>` : "") +
+      ((res.needs_restart || []).length ? ` · <span class="chip run">需重启：${esc((res.needs_restart || []).join("、"))}</span>` : "");
+    toast("配置已保存");
+    await loadConfig();
+  } catch (e) { $("#cfg-result").textContent = ""; toast("保存失败：" + e.message, true); }
+}
+
+async function loadConfigBackups() {
+  try {
+    const data = await api("/api/admin/config/backups");
+    const rows = data.rows || [];
+    $("#cfg-backups").innerHTML = rows.length
+      ? `<table><thead><tr><th>备份</th><th>大小</th><th>时间</th><th></th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td><code>${esc(r.name)}</code></td><td class="num">${fmtBytes(r.size)}</td>
+          <td class="num">${esc(fmtTime(r.ts))}</td>
+          <td>${can("privacy") ? `<button data-diff="${esc(r.name)}">对比</button>
+            <button class="danger" data-rollback="${esc(r.name)}">回滚</button>` : ""}</td></tr>`).join("") + "</tbody></table>"
+      : '<div class="empty">还没有备份</div>';
+  } catch (e) { toast("备份列表失败：" + e.message, true); }
+}
+
+async function showConfigDiff(name) {
+  try {
+    const data = await api("/api/admin/config/diff", { params: { name } });
+    $("#cfg-diff").innerHTML = `<h2 style="font-size:14px;margin:10px 0 8px">${esc(name)} → 当前</h2>` +
+      `<pre class="log">${esc(data.unified || "（无差异）")}</pre>`;
+  } catch (e) { toast("对比失败：" + e.message, true); }
+}
+
+async function rollbackConfig(name) {
+  if (!confirm("把配置回滚到 " + name + "？当前配置会先备份。")) return;
+  try {
+    const res = await api("/api/admin/config/rollback", { method: "POST", body: JSON.stringify({ name }) });
+    toast("已回滚，当前配置备份为 " + (res.backup || "—"));
+    loadConfig();
+  } catch (e) { toast("回滚失败：" + e.message, true); }
+}
+
+// ---- 服务与 MCP ----
+async function loadService() {
+  try {
+    const s = await api("/api/admin/service");
+    const tok = s.token || {};
+    const auto = s.autostart || {};
+    const cards = [
+      ["运行", s.running ? "运行中" : "已停止", s.pid ? "pid " + s.pid : ""],
+      ["运行时长", fmtUptime(s.uptime_s), "启动于 " + fmtTime(s.started_at)],
+      ["版本", s.version || "—", ""],
+      ["监听", `${s.host || ""}:${s.port || ""}`, ""],
+      ["token", tok.set ? "已设置" : "缺失", tok.length ? tok.length + " 字符" : ""],
+      ["开机自启", auto.installed ? "已安装" : "未安装", auto.value || ""],
+    ];
+    $("#svc-cards").innerHTML = cards.map(([k, v, sub]) =>
+      `<div class="card"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${sub ? `<div class="s">${esc(sub)}</div>` : ""}</div>`).join("");
+    const note = [];
+    if (s.home) note.push(`数据目录：<code>${esc(s.home)}</code>`);
+    if (s.db) note.push(`数据库：<code>${esc(s.db)}</code>`);
+    if (s.python) note.push(`Python：<code>${esc(s.python)}</code>`);
+    if (s.log) note.push(`日志：<code>${esc(s.log)}</code>（${fmtBytes(s.log_size)}）`);
+    if (tok.path) note.push(`token 文件：<code>${esc(tok.path)}</code>`);
+    if (s.daemon_cmd) note.push(`启动命令：<code>${esc(s.daemon_cmd)}</code>`);
+    $("#svc-note").innerHTML = note.length
+      ? note.join("<br>")
+      : '<span class="muted">本机路径、日志与 token 文件只有 owner 能看到。</span>';
+  } catch (e) { toast("服务信息读取失败：" + e.message, true); }
+}
+
+async function loadServiceLog() {
+  try {
+    const data = await api("/api/admin/service/log", { params: { lines: $("#svc-log-lines").value } });
+    const text = data.text != null ? String(data.text)
+      : (data.rows || data.lines || []).map((line) => String(line)).join("\n");
+    $("#svc-log-path").textContent = data.path || "";
+    $("#svc-log").textContent = text || "（空）";
+  } catch (e) { toast("日志读取失败：" + e.message, true); }
+}
+
+async function serviceAction(action, question) {
+  if (question && !confirm(question)) return;
+  try {
+    await api("/api/admin/service", { method: "POST", body: JSON.stringify({ action }) });
+    if (action === "restart" || action === "rotate-token") {
+      toast("已发出重启请求，几秒后刷新页面");
+      $("#svc-note").textContent = "正在重启，页面会短暂失联…";
+      setTimeout(() => location.reload(), 7000);
+    } else if (action === "stop") {
+      toast("已发出停止请求");
+      $("#svc-note").textContent = "daemon 已停止；需要从命令行或开机自启重新拉起。";
+    } else {
+      toast("操作完成");
+      loadService();
+    }
+  } catch (e) { toast("操作失败：" + e.message, true); }
+}
+
+async function loadMcp() {
+  try {
+    const data = await api("/api/admin/mcp");
+    $("#mcp-path").textContent = data.path || "（本机路径仅 owner 可见）";
+    const calls = data.calls || {};
+    $("#mcp-tools").innerHTML = `<table><thead><tr><th>工具</th><th>说明</th><th>调用</th><th>错误</th><th>最近</th><th>启用</th></tr></thead><tbody>` +
+      (data.tools || []).map((t) => {
+        const c = calls[t.name] || {};
+        return `<tr><td><code>${esc(t.name)}</code></td><td class="muted">${esc(t.description || "")}</td>
+          <td class="num">${fmtNum(c.count)}</td><td class="num">${fmtNum(c.errors)}</td>
+          <td class="num"><span class="sub">${esc(c.last_ts || "—")}</span></td>
+          <td><input type="checkbox" data-tool="${esc(t.name)}" ${t.enabled ? "checked" : ""}></td></tr>`;
+      }).join("") + "</tbody></table>";
+  } catch (e) { toast("MCP 配置读取失败：" + e.message, true); }
+}
+
+async function saveMcpTools() {
+  const disabled = Array.from(document.querySelectorAll("#mcp-tools [data-tool]"))
+    .filter((el) => !el.checked).map((el) => el.dataset.tool);
+  try {
+    await api("/api/admin/mcp", { method: "POST", body: JSON.stringify({ disabled }) });
+    toast(disabled.length ? "已关闭：" + disabled.join("、") : "所有工具已开启");
+    loadMcp();
+  } catch (e) { toast("保存失败：" + e.message, true); }
+}
+
+async function loadMcpAudit() {
+  try {
+    const data = await api("/api/admin/mcp/audit", { params: { limit: 200 } });
+    $("#mcp-audit-path").textContent = data.path || "";
+    const rows = data.rows || [];
+    $("#mcp-audit").innerHTML = rows.length
+      ? `<table><thead><tr><th>时间</th><th>工具</th><th>结果</th><th>耗时</th><th>参数</th><th>错误</th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td style="white-space:nowrap">${esc(r.ts || "")}</td><td><code>${esc(r.tool || "")}</code></td>
+          <td><span class="chip ${r.ok ? "ok" : "fail"}">${r.ok ? "成功" : "失败"}</span></td>
+          <td class="num">${fmtNum(r.ms)} ms</td><td class="muted">${esc(String(r.args || "").slice(0, 120))}</td>
+          <td class="muted">${esc(r.error || "")}</td></tr>`).join("") + "</tbody></table>"
+      : '<div class="empty">还没有 MCP 调用记录</div>';
+  } catch (e) { toast("MCP 审计读取失败：" + e.message, true); }
+}
+
+// ---- 备份与导出 ----
+async function loadBackups() {
+  try {
+    const data = await api("/api/admin/backups");
+    $("#bk-space").textContent = `目录 ${data.dir} · 余量 ${fmtBytes(data.free_bytes)} · 库 ${fmtBytes(data.source_bytes)}`;
+    const rows = data.rows || [];
+    $("#bk-table").innerHTML = rows.length
+      ? `<table><thead><tr><th>文件</th><th>大小</th><th>时间</th><th>标签</th><th></th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td><code>${esc(r.name)}</code></td><td class="num">${fmtBytes(r.size)}</td>
+          <td class="num">${esc(fmtTime(r.ts))}</td><td>${esc(r.label || "—")}</td>
+          <td><button class="danger" data-delbk="${esc(r.name)}">删除</button></td></tr>`).join("") + "</tbody></table>"
+      : '<div class="empty">还没有数据库备份</div>';
+    loadBackupJobs();
+  } catch (e) { toast("备份列表失败：" + e.message, true); }
+}
+
+async function loadBackupJobs() {
+  try {
+    const data = await api("/api/admin/backups/jobs");
+    const jobs = (data.jobs || []).slice(0, 5);
+    $("#bk-jobs").innerHTML = jobs.map((j) => `<div class="job">
+      <span class="chip ${j.state === "done" ? "ok" : j.state === "failed" ? "fail" : "run"}">${esc(j.state)}</span>
+      <span class="name">${esc(j.name || j.id)}</span>
+      <span class="muted">${fmtNum(j.percent)}% · ${fmtNum(j.done_pages)}/${fmtNum(j.total_pages)} 页</span>
+      <span class="muted" style="margin-left:auto">${esc(j.error || "")}</span></div>`).join("");
+    if (jobs.some((j) => j.state === "running")) setTimeout(loadBackups, 1500);
+  } catch (e) { /* 任务列表只是附属信息 */ }
+}
+
+async function createBackup() {
+  try {
+    const res = await api("/api/admin/backups", { method: "POST", body: JSON.stringify({ action: "create", label: $("#bk-label").value.trim() }) });
+    toast("备份已开始：" + (res.name || res.id || ""));
+    loadBackupJobs();
+  } catch (e) { toast("备份失败：" + e.message, true); }
+}
+
+async function removeBackup(name) {
+  if (!confirm("删除备份 " + name + "？")) return;
+  try {
+    await api("/api/admin/backups", { method: "POST", body: JSON.stringify({ action: "remove", name }) });
+    toast("已删除");
+    loadBackups();
+  } catch (e) { toast("删除失败：" + e.message, true); }
+}
+
+async function downloadExport(path) {
+  try {
+    const res = await fetch(path, { headers: { ...HEADERS } });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error((data.error && data.error.message) || ("HTTP " + res.status));
+    }
+    const blob = await res.blob();
+    const cd = res.headers.get("Content-Disposition") || "";
+    const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+    const name = m ? decodeURIComponent(m[1]) : "export";
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("已导出 " + name);
+  } catch (e) { toast("导出失败：" + e.message, true); }
+}
+
+async function scanUploads() {
+  try {
+    const data = await api("/api/admin/uploads/scan", { params: { older_than: $("#up-scan-age").value } });
+    const t = data.total || {};
+    $("#up-scan-sum").textContent = `共 ${fmtNum(t.files)} 个 / ${fmtBytes(t.bytes)} · 可清理 ${fmtNum(t.stale_files)} 个 / ${fmtBytes(t.stale_bytes)}`;
+    const rows = data.rows || [];
+    $("#up-scan-table").innerHTML = rows.length
+      ? `<table><thead><tr><th>文件</th><th>大小</th><th>年龄</th><th>状态</th></tr></thead><tbody>` +
+        rows.map((r) => `<tr><td><code>${esc(r.name)}</code></td><td class="num">${fmtBytes(r.size)}</td>
+          <td class="num">${fmtNum(r.age_minutes)} 分钟</td>
+          <td>${r.active ? '<span class="chip ok">使用中</span>' : '<span class="chip run">可清理</span>'}</td></tr>`).join("") + "</tbody></table>"
+      : '<div class="empty">uploads 目录是空的</div>';
+  } catch (e) { toast("扫描失败：" + e.message, true); }
+}
+
+async function cleanUploads(dryRun) {
+  try {
+    const res = await api("/api/admin/uploads/clean", { method: "POST", body: JSON.stringify({ older_than_minutes: Number($("#up-scan-age").value || 60), dry_run: !!dryRun }) });
+    if (dryRun) {
+      if (!res.moved) { toast("没有可清理的文件"); return; }
+      if (!confirm(`可清理 ${res.moved} 个文件（${fmtBytes(res.bytes)}）。移动到：\n${res.target}\n\n继续？`)) return;
+      await cleanUploads(false);
+      return;
+    }
+    toast(`已移动 ${res.moved} 个文件到 ${res.target}`);
+    $("#up-trash").innerHTML = `<div class="muted">暂存目录：<code>${esc(res.target || "")}</code></div>`;
+    scanUploads();
+  } catch (e) { toast("清理失败：" + e.message, true); }
+}
+
+// ---- 账号与登录 ----
+async function loadWhoami() {
+  try {
+    const data = await api("/api/auth/whoami");
+    const u = data.user;
+    if (u && u.must_change) { location.href = "/login"; return; }
+    state.me = u || null;
+    $("#self-pw").hidden = !u;
+    $("#whoami").textContent = u ? `${u.name} · ${ROLE_LABEL[u.role] || u.role}${u.owner ? " · owner" : ""}`
+      : (TOKEN ? "本机 token · 管理员" : "");
+    applyCaps();
+  } catch (e) { $("#whoami").textContent = TOKEN ? "本机 token · 管理员" : ""; }
+}
+
+// 自助改口令：改完旧会话作废，服务端会在响应里下发新 cookie。
+function openSelfPassword() {
+  openDialog("改口令", `
+    <label class="f">当前口令<input id="dlg-old" type="password" autocomplete="current-password"></label>
+    <label class="f">新口令（至少 8 位）<input id="dlg-npw" type="password" autocomplete="new-password"></label>
+    <label class="f">再输一次<input id="dlg-npw2" type="password" autocomplete="new-password"></label>`,
+    async () => {
+      const next = $("#dlg-npw").value;
+      if (next.length < 8) throw new Error("新口令至少 8 位");
+      if (next !== $("#dlg-npw2").value) throw new Error("两次输入的新口令不一样");
+      await api("/api/auth/password", {
+        method: "POST",
+        body: JSON.stringify({ old: $("#dlg-old").value, new: next }),
+      });
+      toast("口令已更新");
+    });
+}
+
+async function loadAuth() {
+  try {
+    const data = await api("/api/auth/status");
+    $("#auth-meta").innerHTML = `登录${data.enabled ? "已启用" : "未启用"} · 存储 <code>${esc(data.path)}</code> · 会话 ${fmtNum(data.session_ttl_hours)} 小时`;
+    $("#auth-bootstrap").style.display = data.enabled ? "none" : "block";
+    const users = data.users || [];
+    state.authUsers = users;
+    $("#auth-users").innerHTML = users.length
+      ? `<table><thead><tr><th>用户名</th><th>角色</th><th>创建时间</th><th></th></tr></thead><tbody>` +
+        users.map((u) => `<tr><td><code>${esc(u.name)}</code>
+            ${u.owner ? '<span class="tag">owner</span>' : ""}
+            ${u.must_change ? '<span class="tag">待改密</span>' : ""}
+            ${u.disabled ? '<span class="tag">已停用</span>' : ""}</td>
+          <td><select data-role="${esc(u.name)}" ${u.owner ? "disabled" : ""}>${Object.entries(ROLE_LABEL).map(([r, label]) => `<option value="${r}" ${r === u.role ? "selected" : ""}>${label}</option>`).join("")}</select></td>
+          <td class="num">${esc(fmtTime(u.created_at))}</td>
+          <td><button data-pass="${esc(u.name)}">改口令</button>
+            ${u.owner ? "" : `<button data-cols="${esc(u.name)}">可见集合</button>
+            <button data-toggle="${esc(u.name)}" data-disabled="${u.disabled ? "0" : "1"}">${u.disabled ? "启用" : "停用"}</button>
+            <button class="danger" data-deluser="${esc(u.name)}">删除</button>`}</td></tr>`).join("") + "</tbody></table>"
+      : '<div class="empty">还没有用户：填写上面的用户名与口令即可启用登录</div>';
+  } catch (e) { toast("登录状态读取失败：" + e.message, true); }
+}
+
+// 每个账号只看到白名单里的集合；全不勾 = 除隐私集合以外的全部（服务端留空即全部）。
+async function openAccountCollections(name, current) {
+  let names = [];
+  try {
+    const data = await api("/api/admin/collections");
+    names = (data.collections || []).map((c) => c.name);
+  } catch (e) { toast("集合读取失败：" + e.message, true); return; }
+  const picked = new Set(Array.isArray(current) ? current : []);
+  const boxes = names.length
+    ? names.map((c) => `<label class="f"><input type="checkbox" class="acc-col" value="${esc(c)}" ${picked.has(c) ? "checked" : ""}> ${esc(c)}</label>`).join("")
+    : '<div class="sub">没有可分配的集合</div>';
+  openDialog("可见集合 · " + name,
+    `<div class="sub">只勾这个账号能看到的集合；一个都不勾 = 除隐私集合以外的全部。</div>${boxes}`,
+    async () => {
+      const list = Array.from(document.querySelectorAll(".acc-col:checked")).map((el) => el.value);
+      await api("/api/auth/user", {
+        method: "POST",
+        body: JSON.stringify({ action: "set_collections", name, collections: list.length ? list : null }),
+      });
+      toast("可见集合已更新");
+      loadAuth();
+    });
+}
+
+async function authUser(action, payload) {
+  try {
+    await api("/api/auth/user", { method: "POST", body: JSON.stringify({ action, ...payload }) });
+    toast("已保存");
+    loadAuth();
+  } catch (e) { toast("操作失败：" + e.message, true); }
+}
+
+async function bootstrapAuth() {
+  const name = $("#auth-bs-name").value.trim();
+  const password = $("#auth-bs-pass").value;
+  if (!name || password.length < 8) { toast("用户名必填，口令至少 8 位", true); return; }
+  try {
+    await api("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({ name, password }) });
+    toast("已启用登录，正在登录…");
+    const res = await fetch("/api/auth/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, password }),
+    });
+    if (res.ok) setTimeout(() => location.reload(), 400);
+    else loadAuth();
+  } catch (e) { toast("启用失败：" + e.message, true); }
+}
+
+async function logoutAuth() {
+  try { await fetch("/api/auth/logout", { method: "POST", headers: { ...HEADERS } }); } catch (e) { /* ignore */ }
+  location.href = "/login";
+}
+
+function page(name) {
+  if (!can(PAGE_CAP[name])) { toast("当前账号没有这个页面的权限", true); name = "overview"; }
+  document.querySelectorAll("header nav button").forEach((b) => b.classList.toggle("on", b.dataset.page === name));
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "page-" + name));
+  if (name === "overview") loadOverview();
+  if (name === "collections") loadCollections();
+  if (name === "library") loadLibrary(true);
+  if (name === "reading") { loadCollections(); }
+  if (name === "upload") { loadCollections(); loadOcrLangs(); ensurePolling(); pollJobs(); }
+  if (name === "uploaders") loadUploaders();
+  if (name === "audit") loadAudit();
+  if (name === "maintenance") loadMaintenance();
+  if (name === "config") loadConfig();
+  if (name === "service") { loadService(); loadMcp(); if (can("privacy")) loadServiceLog(); }
+  if (name === "backup") loadBackups();
+  if (name === "auth") loadAuth();
+}
+
+document.querySelectorAll("header nav button").forEach((b) => b.addEventListener("click", () => page(b.dataset.page)));
+$("#lib-refresh").onclick = () => loadLibrary(true);
+$("#lib-q").addEventListener("keydown", (e) => { if (e.key === "Enter") loadLibrary(true); });
+$("#lib-collection").onchange = () => loadLibrary(true);
+$("#lib-language").onchange = () => loadLibrary(true);
+$("#lib-sort").onchange = () => loadLibrary(true);
+$("#lib-trash").onchange = () => loadLibrary(true);
+$("#lib-prev").onclick = () => { state.lib.offset = Math.max(0, state.lib.offset - state.lib.limit); loadLibrary(); };
+$("#lib-next").onclick = () => { state.lib.offset += state.lib.limit; loadLibrary(); };
+document.addEventListener("change", (e) => {
+  if (e.target && e.target.id === "lib-all") {
+    document.querySelectorAll(".lib-check").forEach((el) => { el.checked = e.target.checked; });
+    refreshBulk();
+  } else if (e.target && e.target.classList.contains("lib-check")) refreshBulk();
+});
+$("#act-trash").onclick = () => libAction("trash");
+$("#act-restore").onclick = () => libAction("restore");
+$("#act-purge").onclick = purgeSelected;
+$("#act-rename").onclick = openRename;
+$("#act-move").onclick = openMove;
+$("#act-language").onclick = openLanguage;
+$("#col-new").onclick = openCollectionCreate;
+$("#col-refresh").onclick = loadCollections;
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest && e.target.closest("button[data-edit]");
+  if (btn) openCollectionEdit(Number(btn.dataset.edit));
+  const unwho = e.target.closest && e.target.closest("button[data-unwho]");
+  if (unwho) removeUploader(unwho.dataset.unwho);
+});
+$("#up-add").onclick = addUploader;
+$("#up-openid").addEventListener("keydown", (e) => { if (e.key === "Enter") addUploader(); });
+$("#up-save-quota").onclick = saveQuota;
+$("#up-refresh").onclick = loadUploaders;
+$("#au-refresh").onclick = loadAudit;
+$("#au-event").onchange = loadAudit;
+$("#mt-refresh").onclick = loadMaintenance;
+$("#mt-integrity").onclick = () => runMaintenance("integrity", "完整性检查");
+$("#mt-rebuild").onclick = () => runMaintenance("rebuild-fts", "重建检索索引");
+$("#mt-vacuum").onclick = () => runMaintenance("vacuum", "VACUUM");
+$("#mt-fingerprint").onclick = () => runMaintenance("fingerprint", "回填正文指纹");
+
+// ---- 阅读 ----
+$("#rd-run").onclick = runSearch;
+$("#rd-q").addEventListener("keydown", (e) => { if (e.key === "Enter") runSearch(); });
+$("#rd-open").onclick = () => openDoc(Number($("#rd-doc").value || 0));
+$("#rd-prev").onclick = () => loadChunks(rdState.chunks.offset - rdState.chunks.limit);
+$("#rd-next").onclick = () => loadChunks(rdState.chunks.offset + rdState.chunks.limit);
+
+// ---- 配置 ----
+$("#cfg-refresh").onclick = loadConfig;
+$("#cfg-save").onclick = saveConfig;
+$("#cfg-section").onchange = renderConfig;
+$("#cfg-only-dirty").onchange = renderConfig;
+$("#cfg-bk-refresh").onclick = loadConfigBackups;
+$("#cfg-form").addEventListener("input", (e) => {
+  const el = e.target.closest("[data-cfg]");
+  if (!el) return;
+  cfgState.dirty.add(el.dataset.cfg);
+  const item = cfgState.schema.find((s) => s.key === el.dataset.cfg);
+  if (item) {
+    try {
+      const got = readCfgField(el, item);
+      if (got.ok) cfgState.draft.set(item.key, got.value);
+    } catch { /* incomplete JSON while typing: keep the old draft */ }
+  }
+  const row = el.closest(".cfg-row");
+  if (row) row.classList.add("dirty");
+});
+
+// ---- 服务 ----
+$("#svc-refresh").onclick = loadService;
+$("#svc-restart").onclick = () => serviceAction("restart", "重启 daemon？当前页面会短暂失联。");
+$("#svc-stop").onclick = () => serviceAction("stop", "停止 daemon？停止后书库 API 与 MCP 都不可用，直到重新启动。");
+$("#svc-auto-on").onclick = () => serviceAction("autostart-install");
+$("#svc-auto-off").onclick = () => serviceAction("autostart-remove");
+$("#svc-rotate").onclick = () => serviceAction("rotate-token", "轮换 daemon token？会重启 daemon，所有用旧 token 的客户端需要重新读取。");
+$("#svc-log-refresh").onclick = loadServiceLog;
+$("#svc-log-lines").onchange = loadServiceLog;
+$("#mcp-refresh").onclick = loadMcp;
+$("#mcp-audit-refresh").onclick = loadMcpAudit;
+$("#mcp-tools").addEventListener("change", (e) => { if (e.target.closest("[data-tool]")) saveMcpTools(); });
+
+// ---- 备份 ----
+$("#bk-refresh").onclick = loadBackups;
+$("#bk-create").onclick = createBackup;
+$("#ex-lib-csv").onclick = () => downloadExport("/api/admin/export/library?fmt=csv");
+$("#ex-lib-json").onclick = () => downloadExport("/api/admin/export/library?fmt=json");
+$("#ex-doc-go").onclick = () => downloadExport("/api/admin/export/doc/" + Number($("#ex-doc").value || 0) +
+  "?fmt=" + $("#ex-doc-fmt").value);
+$("#up-scan").onclick = scanUploads;
+$("#up-clean").onclick = () => cleanUploads(true);
+
+// ---- 账号 ----
+$("#auth-refresh").onclick = loadAuth;
+$("#auth-add").onclick = () => {
+  const name = $("#auth-name").value.trim();
+  const password = $("#auth-pass").value;
+  if (!name || password.length < 8) { toast("用户名必填，口令至少 8 位", true); return; }
+  authUser("add", { name, password, role: $("#auth-role").value });
+  $("#auth-name").value = "";
+  $("#auth-pass").value = "";
+};
+$("#auth-bs-go").onclick = bootstrapAuth;
+$("#auth-logout").onclick = logoutAuth;
+$("#auth-users").addEventListener("change", (e) => {
+  const sel = e.target.closest("[data-role]");
+  if (sel) authUser("set_role", { name: sel.dataset.role, role: sel.value });
+});
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest && e.target.closest("button");
+  const row = e.target.closest && e.target.closest("tr[data-doc]");
+  if (row && !btn) openDoc(Number(row.dataset.doc), Number(row.dataset.ord));
+  if (!btn) return;
+  if (btn.dataset.diff) showConfigDiff(btn.dataset.diff);
+  if (btn.dataset.rollback) rollbackConfig(btn.dataset.rollback);
+  if (btn.dataset.addwho) addUploaderById(btn.dataset.addwho);
+  if (btn.dataset.delbk) removeBackup(btn.dataset.delbk);
+  if (btn.dataset.chunk) loadChunk(Number(btn.dataset.chunk), 2);
+  if (btn.dataset.deluser && confirm("删除用户 " + btn.dataset.deluser + "？")) {
+    authUser("remove", { name: btn.dataset.deluser });
+  }
+  if (btn.dataset.pass) {
+    const name = btn.dataset.pass;
+    openDialog("设置口令 · " + name,
+      `<label class="f">新口令（≥8 位）<input type="password" id="dlg-pass"></label>`,
+      async () => {
+        const password = $("#dlg-pass").value;
+        if (password.length < 8) throw new Error("口令至少 8 位");
+        await authUser("set_password", { name, password });
+      });
+  }
+  if (btn.dataset.toggle) {
+    const enable = btn.dataset.disabled === "0";
+    authUser("set_disabled", { name: btn.dataset.toggle, disabled: !enable });
+  }
+  if (btn.dataset.cols) {
+    const name = btn.dataset.cols;
+    const row = (state.authUsers || []).find((u) => u.name === name);
+    openAccountCollections(name, row ? row.collections : null);
+  }
+  if (btn.dataset.cancel) {
+    const id = btn.dataset.cancel;
+    if (confirm("取消这个上传任务？已经入库的部分会保留。")) {
+      try {
+        await api("/api/admin/uploads/cancel", { method: "POST", body: JSON.stringify({ id }) });
+        toast("已请求取消");
+      } catch (e) { toast("取消失败：" + e.message, true); }
+      pollJobs();
+    }
+  }
+  if (btn.dataset.cancelTask) {
+    const id = btn.dataset.cancelTask;
+    if (confirm("取消这个远程 OCR 任务？")) {
+      try {
+        await api("/api/admin/ocr-tasks/cancel", { method: "POST", body: JSON.stringify({ id }) });
+        toast("已取消远程任务");
+      } catch (e) { toast("取消失败：" + e.message, true); }
+      pollJobs();
+    }
+  }
+  if ("unstage" in btn.dataset) {
+    if (uploading) return;
+    stagedFiles.splice(Number(btn.dataset.unstage), 1);
+    renderStaged();
+  }
+});
+const drop = $("#drop");
+$("#pick").onclick = (ev) => { ev.preventDefault(); $("#file").click(); };
+$("#file").onchange = (e) => stageFiles(e.target.files);
+$("#up-start").onclick = startUploads;
+$("#up-clear").onclick = () => { if (uploading) return; stagedFiles = []; renderStaged(); };
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("hot"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("hot"); }));
+drop.addEventListener("drop", (e) => stageFiles(e.dataTransfer.files));
+
+$("#self-pw").addEventListener("click", openSelfPassword);
+
+page("overview");
+loadWhoami();
+loadCollections();
+</script>
+</body>
+</html>

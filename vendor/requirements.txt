@@ -1,0 +1,6 @@
+# danta 书库引擎运行依赖（Python >= 3.10）
+httpx==0.28.1
+ruamel.yaml==0.19.1
+numpy==2.5.4
+pymupdf==2.0
+pypdf==6.21.4

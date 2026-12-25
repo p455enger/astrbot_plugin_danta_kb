@@ -1,0 +1,394 @@
+<#
+    朋友管理员一键接入脚本（由 danta_core --onboard 生成）。
+
+    它做五件事：加入 tailnet、下载仓库、装 Python + Tesseract + 语言包、注册 OCR worker
+    随登录自启、打开一次性登录链接。凭据只有 24 小时且只能用一次；脚本结束会删掉自己，
+    口令同时存进 Windows 凭据管理器，不留在磁盘明文里。
+    日志：%LOCALAPPDATA%\danta-worker\onboard.log
+#>
+[CmdletBinding()]
+param([switch]$SkipBrowser)
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
+
+# 从聊天软件下载的文件带「来自网络」标记；先解除，免得后面的执行策略/安全提示捣乱。
+try { Unblock-File -LiteralPath $PSCommandPath -ErrorAction SilentlyContinue } catch { }
+
+$ParamsB64 = "__PARAMS_B64__"
+$Params = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($ParamsB64)) | ConvertFrom-Json
+
+$Root = Join-Path $env:LOCALAPPDATA "danta-worker"
+$Repo = Join-Path $Root "repo"
+$Venv = Join-Path $Root "venv"
+$WorkerHome = Join-Path $Root "home"
+New-Item -ItemType Directory -Path $Root -Force | Out-Null
+$Log = Join-Path $Root "onboard.log"
+
+function Log {
+    param([string]$Message)
+    $line = ("{0}  {1}" -f (Get-Date -Format "HH:mm:ss"), $Message)
+    try { Add-Content -LiteralPath $Log -Value $line -Encoding UTF8 } catch { }
+    Write-Host $line
+}
+
+function Fail {
+    param([string]$Message)
+    Log ("失败：" + $Message)
+    Write-Host ""
+    Write-Host ("安装没有完成：{0}" -f $Message) -ForegroundColor Red
+    Write-Host ("日志在 {0}，把它发给管理员即可。" -f $Log)
+    Read-Host "按回车关闭" | Out-Null
+    exit 1
+}
+
+function Get-Python {
+    $found = @()
+    $cmd = Get-Command python.exe -ErrorAction SilentlyContinue
+    if ($cmd) { $found += $cmd.Source }
+    foreach ($base in @((Join-Path $env:LOCALAPPDATA "Programs\Python"),
+                        (Join-Path $env:ProgramFiles "Python"))) {
+        if (Test-Path -LiteralPath $base) {
+            $found += @(Get-ChildItem -LiteralPath $base -Filter python.exe -Recurse -Depth 2 -ErrorAction SilentlyContinue |
+                        ForEach-Object { $_.FullName })
+        }
+    }
+    foreach ($exe in $found) {
+        try {
+            $v = & $exe -c "import sys; print('%d.%d' % sys.version_info[:2])" 2>$null
+        } catch { continue }
+        if (-not $v) { continue }
+        $parts = $v.Split(".")
+        if ([int]$parts[0] -eq 3 -and [int]$parts[1] -ge 10) { return $exe }
+    }
+    return $null
+}
+
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+    [Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Log "需要管理员权限，正在请求提权（会再弹一次 UAC）"
+    try {
+        Start-Process powershell.exe -Verb RunAs -ArgumentList @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", ('"{0}"' -f $PSCommandPath))
+    } catch {
+        Fail "提权被取消，脚本没有继续"
+    }
+    exit 0
+}
+
+Log ("开始配置：账号 {0}，服务端 {1}" -f $Params.account, $Params.server)
+Log ("这份邀请在 {0} 之前有效，且登录链接只能用一次" -f $Params.expiresAt)
+
+# ---------------------------------------------------------------- 1. tailnet
+$tsExe = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+if (-not (Test-Path -LiteralPath $tsExe)) {
+    Log "安装 Tailscale"
+    $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if ($winget) {
+        & winget install --id Tailscale.Tailscale --exact --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { Log $_ }
+    }
+    for ($i = 0; $i -lt 60 -and -not (Test-Path -LiteralPath $tsExe); $i++) { Start-Sleep -Seconds 2 }
+    if (-not (Test-Path -LiteralPath $tsExe)) {
+        $msi = Join-Path $Root "tailscale.msi"
+        Log "winget 没装成功，改为下载 MSI"
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest-amd64.msi" -OutFile $msi
+            Start-Process msiexec.exe -ArgumentList @("/i", ('"{0}"' -f $msi), "/qn", "/norestart") -Wait
+        } catch { }
+    }
+}
+if (-not (Test-Path -LiteralPath $tsExe)) { Fail "Tailscale 没装上（winget 和 MSI 都失败）" }
+
+function Get-TailnetState {
+    try {
+        $raw = (& $tsExe status --json 2>$null | Out-String)
+        if ($raw -match '"BackendState"\s*:\s*"([^"]+)"') { return $matches[1] }
+    } catch { }
+    return ""
+}
+
+$service = Get-Service -Name Tailscale -ErrorAction SilentlyContinue
+if ($service -and $service.Status -ne "Running") {
+    Log "启动 Tailscale 服务"
+    try { Start-Service -Name Tailscale -ErrorAction SilentlyContinue } catch { }
+}
+
+$state = Get-TailnetState
+for ($i = 0; $i -lt 20 -and -not $state; $i++) { Start-Sleep -Seconds 1; $state = Get-TailnetState }
+Log ("Tailscale 当前状态：{0}" -f $(if ($state) { $state } else { "读不到（服务可能还没起来）" }))
+
+if ($state -eq "Running") {
+    Log "这台机器已经在 tailnet 里，跳过入网"
+} elseif ($Params.authkey) {
+    if (-not $state -or $state -eq "NoState") {
+        # 服务在跑但引擎还没起来：Windows 上通常由桌面程序拉起后端。
+        $ipn = Join-Path $env:ProgramFiles "Tailscale\tailscale-ipn.exe"
+        if (Test-Path -LiteralPath $ipn) {
+            Log "启动 Tailscale 桌面程序"
+            Start-Process -FilePath $ipn -ErrorAction SilentlyContinue | Out-Null
+            for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Seconds 1
+                $state = Get-TailnetState
+                if ($state -and $state -ne "NoState") { break }
+            }
+            Log ("Tailscale 状态：{0}" -f $(if ($state) { $state } else { "读不到" }))
+        }
+    }
+
+    Log "用一次性 auth key 加入 tailnet（最多等 90 秒）"
+    $upLog = Join-Path $Root "tailscale-up.log"
+    $upErr = Join-Path $Root "tailscale-up.err.log"
+    Remove-Item -LiteralPath $upLog, $upErr -Force -ErrorAction SilentlyContinue
+    $proc = Start-Process -FilePath $tsExe -ArgumentList @("up", "--authkey=$($Params.authkey)", "--accept-routes=false", "--reset") -NoNewWindow -PassThru -RedirectStandardOutput $upLog -RedirectStandardError $upErr
+    $deadline = (Get-Date).AddSeconds(90)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Seconds 2
+        if ($proc.HasExited) { break }
+        $state = Get-TailnetState
+        if ($state -eq "Running") { break }
+    }
+    if (-not $proc.HasExited) {
+        Log "tailscale up 还没返回（Windows 图形版偶尔会这样），但后端状态可能已经连上；按状态继续"
+        try { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue } catch { }
+    }
+    $state = Get-TailnetState
+    if ($state -eq "Running") {
+        Log "tailnet 已连接"
+    } else {
+        Log ("还没连上 tailnet，当前状态：{0}；下面是 tailscale status：" -f $(if ($state) { $state } else { "未知" }))
+        & $tsExe status 2>&1 | Select-Object -First 8 | ForEach-Object { Log $_ }
+        if (Test-Path -LiteralPath $upErr) {
+            Get-Content -LiteralPath $upErr -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { Log $_ }
+        }
+        Log "警告：脚本继续，但面板多半打不开；可以稍后手动跑：tailscale up"
+    }
+} else {
+    Log "警告：邀请里没有 auth key，这台机器需要手动 tailscale up，否则面板打不开"
+}
+
+function Get-PeerIp([string]$name) {
+    try {
+        $raw = (& $tsExe status --json 2>$null | Out-String)
+        $data = $raw | ConvertFrom-Json
+        foreach ($peer in $data.Peer.PSObject.Properties.Value) {
+            if ($peer.DNSName -and (($peer.DNSName.TrimEnd('.')) -ieq $name)) { return @($peer.TailscaleIPs)[0] }
+        }
+    } catch { }
+    return ""
+}
+
+function Ensure-ServeHost {
+    $serveHost = ""
+    try { $serveHost = ([Uri]$Params.server).Host } catch { return }
+    if (-not $serveHost) { return }
+    for ($i = 0; $i -lt 6; $i++) {
+        if (Resolve-DnsName -Name $serveHost -ErrorAction SilentlyContinue) { return }
+        Start-Sleep -Seconds 2
+    }
+    $ip = Get-PeerIp $serveHost
+    if (-not $ip) {
+        Log ("MagicDNS 解析不到 {0}，也没找到对端 IP；继续尝试直连" -f $serveHost)
+        return
+    }
+    $hosts = Join-Path $env:SystemRoot "System32\drivers\etc\hosts"
+    $line = "{0}`t{1}" -f $ip, $serveHost
+    try {
+        $content = Get-Content -LiteralPath $hosts -Raw -ErrorAction SilentlyContinue
+        if ($content -notmatch [regex]::Escape($serveHost)) {
+            Add-Content -LiteralPath $hosts -Value "`r`n$line" -Encoding ascii
+        }
+        & ipconfig /flushdns | Out-Null
+        Log ("MagicDNS 没生效，已把 {0} 写进 hosts 指向 {1}" -f $serveHost, $ip)
+        Start-Sleep -Seconds 2
+    } catch {
+        Log ("写 hosts 失败：{0}" -f $_.Exception.Message)
+    }
+}
+
+Ensure-ServeHost
+
+# ---------------------------------------------------------------- 2. 仓库
+Log "下载 danta 仓库（约 10 MB）"
+$zip = Join-Path $Root "danta-repo.zip"
+$downloaded = $false
+for ($attempt = 1; $attempt -le 3 -and -not $downloaded; $attempt++) {
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $Params.bundleUrl -OutFile $zip -TimeoutSec 300
+        $downloaded = $true
+    } catch {
+        Log ("仓库下载第 {0} 次失败：{1}" -f $attempt, $_.Exception.Message)
+        & ipconfig /flushdns | Out-Null
+        Ensure-ServeHost
+        Start-Sleep -Seconds 5
+    }
+}
+if (-not $downloaded) { Fail "仓库下载失败：三次都没成功（链接可能已过期，或其他网络问题）" }
+if (Test-Path -LiteralPath $Repo) { Remove-Item -LiteralPath $Repo -Recurse -Force }
+Expand-Archive -LiteralPath $zip -DestinationPath $Repo -Force
+if (-not (Test-Path -LiteralPath (Join-Path $Repo "danta-core"))) { Fail "仓库包内容不完整（缺 danta-core）" }
+Log ("仓库已解压到 {0}" -f $Repo)
+
+# ---------------------------------------------------------------- 3. Python
+$py = Get-Python
+if (-not $py) {
+    Log "没有可用的 Python 3.10+，用 winget 装 Python 3.13"
+    $winget = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if ($winget) {
+        & winget install --id Python.Python.3.13 --exact --silent --accept-package-agreements --accept-source-agreements 2>&1 | ForEach-Object { Log $_ }
+    }
+    for ($i = 0; $i -lt 60 -and -not $py; $i++) { Start-Sleep -Seconds 2; $py = Get-Python }
+}
+if (-not $py) { Fail "Python 3.10+ 没装上，请手动安装后重跑（winget install Python.Python.3.13）" }
+Log ("使用 Python {0}" -f $py)
+
+if (-not (Test-Path -LiteralPath $Venv)) {
+    Log "创建虚拟环境"
+    & $py -m venv $Venv
+}
+$vpy = Join-Path $Venv "Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $vpy)) { Fail "虚拟环境创建失败" }
+Log "安装 Python 依赖（首次可能要几分钟）"
+& $vpy -m pip install --quiet --upgrade pip 2>&1 | ForEach-Object { Log $_ }
+& $vpy -m pip install --quiet --index-url https://pypi.tuna.tsinghua.edu.cn/simple -e (Join-Path $Repo "danta-core") pymupdf pypdf 2>&1 | ForEach-Object { Log $_ }
+if ($LASTEXITCODE -ne 0) { Fail "Python 依赖安装失败（网络问题，可重跑）" }
+
+# ---------------------------------------------------------------- 4. Tesseract
+$tess = Join-Path $env:LOCALAPPDATA "Programs\Tesseract-OCR\tesseract.exe"
+if (-not (Test-Path -LiteralPath $tess)) {
+    Log "安装 Tesseract 5.5.3"
+    $setup = Join-Path $Root "tesseract-setup.exe"
+    $urls = @(
+        "https://ghfast.top/https://github.com/UB-Mannheim/tesseract/releases/download/v5.5.3.20260724/tesseract-ocr-w64-setup-5.5.3.20260724.exe",
+        "https://github.com/UB-Mannheim/tesseract/releases/download/v5.5.3.20260724/tesseract-ocr-w64-setup-5.5.3.20260724.exe"
+    )
+    foreach ($url in $urls) {
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $setup
+            if ((Get-Item -LiteralPath $setup).Length -gt 20000000) { break }
+        } catch { Log ("下载失败，换下一个地址：{0}" -f $url) }
+    }
+    if (Test-Path -LiteralPath $setup) {
+        Start-Process -FilePath $setup -ArgumentList @("/S", ('/D={0}' -f (Join-Path $env:LOCALAPPDATA "Programs\Tesseract-OCR"))) -Wait
+    }
+}
+if (-not (Test-Path -LiteralPath $tess)) { Fail "Tesseract 没装上；装好后重跑这个脚本" }
+
+$tessdata = Join-Path (Split-Path -Parent $tess) "tessdata"
+New-Item -ItemType Directory -Path $tessdata -Force | Out-Null
+foreach ($lang in @("chi_sim", "eng", "deu", "rus", "fra")) {
+    $target = Join-Path $tessdata ($lang + ".traineddata")
+    $part = $target + ".part"
+    Log ("下载语言包 {0}（tessdata_best）" -f $lang)
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri ("https://cdn.jsdelivr.net/gh/tesseract-ocr/tessdata_best@main/{0}.traineddata" -f $lang) -OutFile $part
+        if ((Get-Item -LiteralPath $part).Length -lt 1000000) { throw "下载到的文件太小" }
+        Move-Item -LiteralPath $part -Destination $target -Force
+    } catch {
+        Log ("语言包 {0} 下载失败，沿用已有文件（识别率可能偏低）" -f $lang)
+        if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part -Force }
+    }
+}
+& $tess --list-langs 2>&1 | ForEach-Object { Log $_ }
+
+# ---------------------------------------------------------------- 5. worker
+if ($Params.worker) {
+    Log "配置 OCR worker（随登录自启）"
+    $secretFile = Join-Path $Root "worker-secret.txt"
+    $secure = ConvertTo-SecureString $Params.password -AsPlainText -Force
+    # ConvertFrom-SecureString 是十六进制文本；用 ascii 写，避免 5.1 的 BOM 让它读不回来。
+    ConvertFrom-SecureString $secure | Set-Content -LiteralPath $secretFile -Encoding ascii
+    try { & cmdkey /generic:danta-worker /user:$($Params.account) /pass:$($Params.password) | Out-Null } catch { }
+
+    $runner = Join-Path $Root "run-worker.ps1"
+    $runnerText = @'
+$ErrorActionPreference = "Continue"
+$Root = Split-Path -Parent $MyInvocation.MyCommand.Path
+$Log = Join-Path $Root "worker.log"
+if ((Test-Path -LiteralPath $Log) -and (Get-Item -LiteralPath $Log).Length -gt 10485760) {
+    Remove-Item -LiteralPath $Log -Force -ErrorAction SilentlyContinue
+}
+$secret = Get-Content -LiteralPath (Join-Path $Root "worker-secret.txt") -Raw
+$secure = ConvertTo-SecureString $secret.Trim()
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+    $env:DANTA_OCR_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+} finally {
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+}
+$env:DANTA_OCR_USER = "__ACCOUNT__"
+$env:PYTHONIOENCODING = "utf-8"
+$py = Join-Path $Root "venv\Scripts\python.exe"
+while ($true) {
+    & $py -m danta_core --ocr-worker --server "__SERVER__" --home (Join-Path $Root "home") `
+        --worker-name $env:COMPUTERNAME --interval 15 *>> $Log
+    "worker 退出（$LASTEXITCODE），30 秒后重试 $(Get-Date -Format s)" | Add-Content -LiteralPath $Log
+    Start-Sleep -Seconds 30
+}
+'@
+    $runnerText = $runnerText.Replace("__ACCOUNT__", $Params.account).Replace("__SERVER__", $Params.server)
+    $runnerText | Set-Content -LiteralPath $runner -Encoding UTF8
+
+    $taskName = "DantaOcrWorker"
+    $registered = $false
+    try {
+        $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument (
+            '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $runner)
+        $trigger = New-ScheduledTaskTrigger -AtLogOn
+        $principal = New-ScheduledTaskPrincipal -UserId ("{0}\{1}" -f $env:USERDOMAIN, $env:USERNAME) `
+            -LogonType Interactive -RunLevel Limited
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+            -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 5) `
+            -StartWhenAvailable
+        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger `
+            -Principal $principal -Settings $settings -Force | Out-Null
+        Log "已注册计划任务 $taskName（登录自启）"
+        $registered = $true
+    } catch {
+        Log ("计划任务注册失败（{0}），改用启动项" -f $_.Exception.Message)
+    }
+    if (-not $registered) {
+        try {
+            $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+            New-Item -Path $runKey -Force | Out-Null
+            $cmd = 'powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $runner
+            Set-ItemProperty -Path $runKey -Name "DantaOcrWorker" -Value $cmd
+            Log "已写入启动项 DantaOcrWorker"
+        } catch { Log ("启动项也没写成：{0}" -f $_.Exception.Message) }
+    }
+    try { Start-ScheduledTask -TaskName $taskName -ErrorAction Stop } catch {
+        Start-Process powershell.exe -ArgumentList (
+            '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $runner)
+    }
+    Log "worker 已启动；日志在 $Log"
+}
+
+# ---------------------------------------------------------------- 6. 登录
+$health = $Params.server.TrimEnd("/") + "/api/health"
+$reachable = $false
+for ($i = 0; $i -lt 45; $i++) {
+    try {
+        $probe = Invoke-WebRequest -UseBasicParsing -Uri $health -TimeoutSec 5
+        if ($probe.StatusCode -eq 200) { $reachable = $true; break }
+    } catch { }
+    Start-Sleep -Seconds 2
+}
+if ($reachable) { Log "服务端可达：$($Params.server)" }
+else { Log "警告：还是连不上服务端 $($Params.server)；先确认 tailscale status 里能看到它" }
+
+if (-not $SkipBrowser) {
+    Log "打开一次性登录链接（24 小时内有效，只能用一次）"
+    try { Start-Process $Params.loginUrl } catch { Log "浏览器没打开，手动访问这个链接：$($Params.loginUrl)" }
+}
+
+Log "配置完成。账号 $($Params.account) 的口令已存进 Windows 凭据管理器（名称 danta-worker）。"
+Write-Host ""
+Write-Host "全部完成。浏览器里的面板应该已经登录；不放心的话把上面的日志发给管理员。" -ForegroundColor Green
+Write-Host ("机器名 {0}；以后 worker 会随你登录自动启动。" -f $env:COMPUTERNAME)
+
+# 自删：脚本里带着 24 小时凭据，不留在下载目录
+try {
+    Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @(
+        "-NoProfile", "-Command", ('Start-Sleep -Seconds 2; Remove-Item -LiteralPath "{0}" -Force' -f $PSCommandPath))
+} catch { }

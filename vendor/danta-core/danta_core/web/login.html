@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>蛋挞书库 · 登录</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #fff; --ink: #1d1b16; --muted: #6f6a5f;
+    --line: #ddd9cf; --accent: #7a4b1e; --danger: #a03030;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17150f; --card: #211e17; --ink: #ece7dc; --muted: #a29a89;
+            --line: #3a352a; --accent: #d8a45f; --danger: #e08080; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    background: var(--bg); color: var(--ink);
+    font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  main { width: min(380px, calc(100vw - 32px)); background: var(--card);
+         border: 1px solid var(--line); border-radius: 12px; padding: 26px 24px 22px; }
+  h1 { font-size: 17px; margin: 0 0 4px; letter-spacing: .02em; }
+  p.hint { margin: 0 0 18px; color: var(--muted); font-size: 12.5px; }
+  label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 4px; }
+  input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px;
+          background: var(--bg); color: var(--ink); font: inherit; }
+  input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent);
+                border-color: var(--accent); }
+  button { margin-top: 18px; width: 100%; padding: 9px 12px; border: 0; border-radius: 7px;
+           background: var(--accent); color: #fff; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { min-height: 20px; margin-top: 10px; font-size: 12.5px; color: var(--danger); }
+  .msg.ok { color: var(--accent); }
+  footer { margin-top: 16px; font-size: 11.5px; color: var(--muted); }
+  code { font-size: 11.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">蛋挞书库后台</h1>
+  <p class="hint" id="hint">正在检查登录状态…</p>
+  <form id="form" hidden>
+    <label for="name">用户名</label>
+    <input id="name" name="name" autocomplete="username" value="admin" required>
+    <label for="password">口令</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button id="submit" type="submit">登录</button>
+  </form>
+  <form id="change" hidden>
+    <label for="old">当前口令</label>
+    <input id="old" type="password" autocomplete="current-password" required>
+    <label for="npw">新口令（至少 8 位）</label>
+    <input id="npw" type="password" autocomplete="new-password" required>
+    <label for="npw2">再输一次新口令</label>
+    <input id="npw2" type="password" autocomplete="new-password" required>
+    <button id="change-submit" type="submit">更新口令</button>
+  </form>
+  <div class="msg" id="msg"></div>
+  <footer id="foot"></footer>
+</main>
+<script>
+const $ = (sel) => document.querySelector(sel);
+const msg = (text, ok) => { $('#msg').textContent = text || ''; $('#msg').classList.toggle('ok', !!ok); };
+let mode = 'login';
+
+function paint() {
+  const change = mode === 'change';
+  $('#form').hidden = change;
+  $('#change').hidden = !change;
+  if (change) {
+    $('#title').textContent = '先换掉临时口令';
+    $('#hint').textContent = '这个账号用的是管理员给的临时口令，改完才能进后台。';
+    $('#foot').textContent = '改完口令后，其它设备上的旧会话会立刻失效。';
+    return;
+  }
+  $('#submit').textContent = mode === 'bootstrap' ? '设置口令并启用登录' : '登录';
+  $('#hint').textContent = mode === 'bootstrap'
+    ? '还没有设置后台口令。先创建一个管理员账号，之后所有 /api 请求都要登录。'
+    : '请输入账号口令；忘记口令时在服务器上重新运行 --admin-passwd。';
+  if (mode === 'bootstrap') {
+    $('#password').previousElementSibling.textContent = '设置口令（至少 8 位）';
+    $('#password').setAttribute('autocomplete', 'new-password');
+    $('#foot').innerHTML = '也可以稍后从命令行启用：<code>python -m danta_core --admin-passwd</code>';
+  } else {
+    $('#foot').textContent = '会话有效期 12 小时；关闭浏览器不影响其余设置。';
+  }
+}
+
+async function whoami() {
+  try {
+    const data = await (await fetch('/api/auth/whoami')).json();
+    return data && data.user ? data.user : null;
+  } catch (err) { return null; }
+}
+
+async function boot() {
+  try {
+    const status = await (await fetch('/api/auth/status')).json();
+    if (!status.enabled) { mode = 'bootstrap'; $('#title').textContent = '启用蛋挞书库后台'; paint(); return; }
+    const me = await whoami();
+    if (me && me.must_change) { mode = 'change'; paint(); return; }
+    if (me) { location.href = '/panel'; return; }
+    mode = 'login';
+    $('#title').textContent = '登录蛋挞书库后台';
+    paint();
+  } catch (err) {
+    msg('读不到后台状态：' + err.message);
+  }
+}
+
+$('#form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const body = { name: $('#name').value.trim(), password: $('#password').value };
+  const path = mode === 'bootstrap' ? '/api/auth/bootstrap' : '/api/auth/login';
+  $('#submit').disabled = true;
+  msg('处理中…', true);
+  try {
+    const res = await fetch(path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+    if (mode === 'bootstrap') {
+      msg('已设置口令，正在登录…', true);
+      const login = await fetch('/api/auth/login', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!login.ok) { mode = 'login'; paint(); msg('登录失败，请手动登录'); return; }
+    } else if (data.must_change) {
+      // 临时口令只能用一次：先换掉它，再进后台。
+      mode = 'change';
+      paint();
+      msg('请用新口令替换临时口令', true);
+      return;
+    }
+    location.href = '/panel';
+  } catch (err) {
+    msg(err.message);
+    $('#submit').disabled = false;
+  }
+});
+
+$('#change').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const oldPassword = $('#old').value;
+  const next = $('#npw').value;
+  if (next.length < 8) { msg('新口令至少 8 位'); return; }
+  if (next !== $('#npw2').value) { msg('两次输入的新口令不一样'); return; }
+  $('#change-submit').disabled = true;
+  msg('处理中…', true);
+  try {
+    const res = await fetch('/api/auth/password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ old: oldPassword, new: next }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+    msg('口令已更新，正在进入后台…', true);
+    location.href = '/panel';
+  } catch (err) {
+    msg(err.message);
+    $('#change-submit').disabled = false;
+  }
+});
+
+boot();
+</script>
+</body>
+</html>
